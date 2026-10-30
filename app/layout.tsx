@@ -1,6 +1,25 @@
+import type { Metadata } from "next";
 import "./globals.css";
 
-export const metadata = { title: "Lead Radar" };
+const description =
+  "Lead Radar finds recent LinkedIn posts from people who have a problem you solve, scores each one from 1 to 10, and drafts a short note you send yourself.";
+
+export const metadata: Metadata = {
+  metadataBase: new URL(process.env.APP_URL || "http://localhost:3000"),
+  title: { default: "Lead Radar: find people who already need what you sell", template: "%s | Lead Radar" },
+  description,
+  openGraph: {
+    type: "website",
+    siteName: "Lead Radar",
+    title: "Lead Radar: find people who already need what you sell",
+    description,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Lead Radar: find people who already need what you sell",
+    description,
+  },
+};
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

@@ -3,3 +3,13 @@ node_modules
 next-env.d.ts
 .env*.local
 *.tsbuildinfo
+data
+
+# Lead data from the GTM workflow (public posts, but still people): keep out of git
+gtm/out
+gtm/seen.json
+
+# database backups and test build
+backups
+.next-test
+.next-build

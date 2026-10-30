@@ -1,9 +1,23 @@
 import { NextResponse } from "next/server";
-import { draftNote } from "@/lib/draftNote";
-import { findLeads, scoreLead } from "@/lib/findLeads";
-import type { LeadWithDraft, SearchInput } from "@/lib/types";
+import { getUser } from "@/lib/auth";
+import { runSearch } from "@/lib/runSearch";
+import { startJob } from "@/lib/jobs";
+import { requireVerification } from "@/lib/verification";
+import { reserveSearch, usageFor } from "@/lib/usage";
+import type { SearchInput } from "@/lib/types";
+
+const SHOW_TOP = 10;
 
 export async function POST(req: Request) {
+  const user = await getUser();
+  if (!user) return NextResponse.json({ error: "Sign in to search." }, { status: 401 });
+  if (requireVerification() && !user.email_verified) {
+    return NextResponse.json(
+      { error: "Please confirm your email address first. We sent you a link.", needsVerification: true },
+      { status: 403 }
+    );
+  }
+
   const body = await req.json().catch(() => null);
   const product = String(body?.product ?? "").trim();
   const audience = String(body?.audience ?? "").trim();
@@ -23,10 +37,23 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Please keep each box under 500 characters." }, { status: 400 });
   }
 
-  const input: SearchInput = { product, audience, keywords };
-  const leads: LeadWithDraft[] = findLeads(input)
-    .map((lead) => ({ ...lead, score: scoreLead(lead, keywords), draft: draftNote(lead, input) }))
-    .sort((a, b) => b.score - a.score || b.postedAt.localeCompare(a.postedAt));
+  if (!reserveSearch(user)) {
+    return NextResponse.json(
+      { error: "You've used all your searches. Choose a plan to keep going.", limitReached: true },
+      { status: 402 }
+    );
+  }
 
-  return NextResponse.json({ leads });
+  const input: SearchInput = { product, audience, keywords };
+  // The search can take minutes, so it runs as a background job and the page checks on it.
+  const jobId = startJob("search", user.id, { type: "search", userId: user.id }, async (setStage) => {
+    const result = await runSearch(input, setStage);
+    return {
+      leads: result.leads.slice(0, SHOW_TOP),
+      sample: result.sample,
+      total: result.leads.length,
+      left: usageFor(user).left,
+    };
+  });
+  return NextResponse.json({ jobId }, { status: 202 });
 }

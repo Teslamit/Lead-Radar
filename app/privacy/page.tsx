@@ -1,0 +1,43 @@
+import type { Metadata } from "next";
+import LegalPage from "../LegalPage";
+
+export const metadata: Metadata = { title: "Privacy" };
+
+export default function Privacy() {
+  return (
+    <LegalPage title="Privacy" updated="30 October 2026">
+      <p>This page explains, in plain words, what Lead Radar keeps about you and who else touches your information.</p>
+
+      <h2>What we keep</h2>
+      <ul>
+        <li>Your <b>email address</b> and your <b>password in scrambled form</b>. We can't read your password.</li>
+        <li>Your <b>plan</b> and <b>how many searches you've used</b>.</li>
+        <li>A <b>sign-in cookie</b> that keeps you signed in for up to 30 days.</li>
+        <li>After a <b>failed sign-in</b>, the email that was tried and the IP address, for 15 minutes. This slows down password guessing.</li>
+        <li>If you try the <b>free sample</b>: your email address, how many samples you've used, and your IP address for up to 24 hours (to stop one person running up the cost). We keep the email to limit samples and to tell you about Lead Radar.</li>
+        <li>When you ask to reset your password, a <b>scrambled one-time code</b>, kept for one hour.</li>
+      </ul>
+
+      <h2>What we don't keep</h2>
+      <p>Your product description, audience and keywords are used to run your search and are not saved on their own. The finished results (the leads and the draft notes, which can repeat your product description) are kept for up to 2 hours so a page refresh doesn't lose them, and are then deleted. We never keep a history of your searches.</p>
+
+      <h2>Who else handles your information</h2>
+      <ul>
+        <li><b>Apify</b> receives your keywords so it can fetch public LinkedIn posts.</li>
+        <li><b>Google (Gemini)</b> receives your product description, your audience and the text of the posts, so it can rate each post.</li>
+        <li><b>Dodo Payments</b> handles payment. It receives your email and your card details. Lead Radar never sees your card.</li>
+        <li><b>Resend</b> sends the password reset email.</li>
+      </ul>
+      <p>The leads you see come from public posts written by other people. Lead Radar shows them to you but doesn't store them.</p>
+
+      <h2>Cookies</h2>
+      <p>We use one cookie, the sign-in cookie, because the site can't work without it. We don't use advertising or tracking cookies.</p>
+
+      <h2>Your choices</h2>
+      <p>You can ask us to delete your account and everything we keep about it. Use the address on the <a href="/contact">Contact</a> page.</p>
+
+      <h2>Changes</h2>
+      <p>If this changes, we'll update the date at the top of this page.</p>
+    </LegalPage>
+  );
+}
