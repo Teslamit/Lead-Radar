@@ -20,9 +20,10 @@ section { margin-top: 40px; }
 .reason { margin: 6px 0 0; font-size: 0.9rem; font-style: italic; }
 .snippet { color: #333; white-space: pre-line; }
 .clamped { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
-.link { background: none; box-shadow: none; padding: 0; margin-bottom: 12px; color: #d4008f; text-decoration: underline; }
+.link { background: none; box-shadow: none; padding: 0; color: #d4008f; text-decoration: underline; }
+.card .link { margin-bottom: 12px; } /* "Show more" above the draft box */
 .draft { min-height: 110px; }
-.actions { display: flex; gap: 8px; margin-top: 12px; }
+.actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
 
 /* neon + spin */
 body { background: #111; color: #f5f5f5; }
@@ -34,17 +35,26 @@ body { background: #111; color: #f5f5f5; }
 a { color: #ff5cc8; }
 .paywall { border: 2px solid #ff1fb4; border-radius: 10px; padding: 14px 16px; margin-top: 20px; }
 .section-title { font-size: 1.6rem; margin: 0 0 4px; }
-.plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; }
+.plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-top: 20px; }
+.plans .card { margin-top: 0; }
+/* Plan cards: even spacing between lines, and the button (or "starting plan" note) sits at the bottom with room above it */
+.plan { display: flex; flex-direction: column; }
 .plan h3 { margin: 0; }
-.price { font-size: 2rem; font-weight: 700; margin: 6px 0; }
+.plan p { margin: 0 0 6px; }
+.plan > :last-child { margin-top: auto; align-self: flex-start; }
+.plan > p:last-child { margin-bottom: 0; padding: 10px 0; } /* same height as a button, so the cards line up */
+.plan > :nth-last-child(2) { margin-bottom: 18px; }
+.price { font-size: 2rem; font-weight: 700; margin: 6px 0 8px; }
 .price span { font-size: 1rem; font-weight: 400; color: #666; }
 .plan .note { color: #666; }
 .account .link { margin: 0; color: #ff5cc8; }
+.faq { margin-top: 20px; }
 .faq details { border: 1px solid #333; border-radius: 10px; padding: 12px 16px; margin-top: 10px; }
+.faq details:first-child { margin-top: 0; }
 .faq summary { cursor: pointer; font-weight: 600; }
 .faq details[open] { border-color: #ff1fb4; }
 .faq p { color: #ccc; margin: 10px 0 2px; }
-.steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 32px; margin-top: 24px; }
+.steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 32px; margin-top: 20px; }
 .step-top { display: flex; align-items: center; gap: 12px; color: #ff5cc8; }
 .step-num { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.85rem; color: #999; }
 .steps h3 { font-size: 1.05rem; margin: 14px 0 6px; }
@@ -75,7 +85,7 @@ html { scroll-behavior: smooth; scroll-padding-top: 72px; }
 .hero-cta { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
 .hero-note { color: #999; font-size: 0.85rem; margin: 14px 0 0; }
 .hero-note a { color: #ff5cc8; }
-#app { margin-top: 56px; }
+#app { margin-top: 40px; }
 @media (max-width: 640px) {
   .nav-links { display: none; }
   .hero h1 { font-size: 2.8rem; }
@@ -105,7 +115,7 @@ html { scroll-behavior: smooth; scroll-padding-top: 72px; }
 .progress li.done { color: #ff5cc8; }
 .progress .dot { width: 16px; text-align: center; }
 /* Sample: illustration card and weak-result hint */
-.illus { margin: 20px 0 28px; }
+.illus { margin: 20px 0 24px; }
 .illus-label { color: #ff5cc8; font-size: 0.8rem; margin: 0 0 6px; }
 .draft-preview { background: #f3f3f3; border-radius: 8px; padding: 10px 12px; font-size: 0.9rem; margin: 10px 0 0; }
 .hint { border: 1px solid #555; border-radius: 10px; padding: 12px 14px; color: #ddd; font-size: 0.9rem; margin: 0 0 12px; }
@@ -136,3 +146,52 @@ button.danger { background: #b00020; color: #fff; box-shadow: none; }
 .dot-btn { width: 10px; height: 10px; padding: 0; border-radius: 50%; background: #444; box-shadow: none; transition: background 0.3s ease, transform 0.3s ease; }
 .dot-btn.active { background: #ff1fb4; transform: scale(1.25); }
 @media (prefers-reduced-motion: reduce) { .slides { scroll-behavior: auto; } .slider-arrow, .dot-btn { transition: none; } }
+
+.try-own { display: flex; justify-content: center; margin-top: 16px; }
+.keyword-hint { margin: -8px 0 20px; line-height: 1.6; }
+/* Sign-in / sign-up form: room between the title (or its note) and the first field */
+form > .section-title ~ label:first-of-type { margin-top: 20px; }
+/* Buttons in a form sit in a row: 16px below the note above, 12px between them, wrapping cleanly on phones */
+.btn-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 16px; }
+label + .btn-row { margin-top: 0; } /* a label already leaves 20px below it */
+.danger-box .btn-row { margin-top: 0; } /* the password box above leaves 10px */
+form > button + .note { margin-top: 12px; } /* "N searches left" under the Find leads button */
+.keyword-hint em { color: #ff9be0; font-style: normal; }
+
+/* Skip link and keyboard focus */
+.skip { position: absolute; left: -9999px; top: 8px; z-index: 100; background: #ff1fb4; color: #1a1a1a; padding: 8px 14px; border-radius: 6px; font-weight: 600; }
+.skip:focus { left: 8px; }
+:focus-visible { outline: 2px solid #ff5cc8; outline-offset: 2px; }
+.small-print { margin-top: 14px; font-size: 0.85rem; }
+
+/* Trust and "who it's for" sections: short cards in one column */
+.points { display: grid; gap: 16px; margin-top: 20px; }
+.point { border: 1px solid #333; border-radius: 10px; padding: 14px 16px; }
+.point h3 { font-size: 1.05rem; margin: 0 0 6px; }
+.point p { color: #aaa; margin: 0; line-height: 1.55; }
+
+/* "Fill from my website": a field and a button in one row above the three boxes */
+.site-fill { margin-bottom: 20px; padding-bottom: 20px; border-bottom: 1px solid #262626; }
+.site-fill > label { margin-bottom: 0; }
+.site-fill-row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 6px; }
+.site-fill-row input { flex: 1 1 220px; width: auto; margin: 0; }
+.site-fill .error, .site-fill .note { margin: 8px 0 0; }
+
+/* Saved leads: dashboard tiles, filters and the lead cards */
+select { display: block; width: 100%; box-sizing: border-box; margin-top: 6px; padding: 10px; font: inherit; font-weight: 400; border: 1px solid #bbb; border-radius: 6px; background: #fff; color: #1a1a1a; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 12px; margin-top: 20px; }
+.stat { border: 1px solid #333; border-radius: 10px; padding: 12px 14px; }
+.stat b { display: block; font-size: 1.6rem; line-height: 1.1; }
+.stat span { color: #aaa; font-size: 0.85rem; }
+.saved-rate { margin-top: 12px; }
+.saved-empty { margin-top: 16px; }
+.saved-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 20px; }
+.chip { background: transparent; color: #ddd; border: 1px solid #444; box-shadow: none; border-radius: 999px; padding: 6px 12px; font-weight: 400; font-size: 0.9rem; }
+.chip[aria-pressed="true"] { border-color: #ff1fb4; color: #ff9be0; }
+.saved-bar select { width: auto; margin: 0; padding: 7px 10px; background: #1a1a1a; color: #f5f5f5; border-color: #444; }
+.saved-tools { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
+.saved-card label { margin: 12px 0 0; font-size: 0.9rem; }
+.saved-card textarea { min-height: 70px; }
+.saved-card textarea.draft { min-height: 110px; }
+.saved-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-top: 12px; }
+.saved-controls label { margin: 0; }

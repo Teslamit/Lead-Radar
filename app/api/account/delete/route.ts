@@ -25,6 +25,7 @@ export async function POST(req: Request) {
   try {
     db.prepare("DELETE FROM search_jobs WHERE user_id = ?").run(user.id);
     db.prepare("DELETE FROM sample_signups WHERE email = ?").run(user.email);
+    db.prepare("DELETE FROM waitlist WHERE email = ?").run(user.email);
     db.prepare("DELETE FROM login_failures WHERE email = ?").run(user.email);
     // sessions, usage, reset and confirm links go with the user (ON DELETE CASCADE)
     db.prepare("DELETE FROM users WHERE id = ?").run(user.id);

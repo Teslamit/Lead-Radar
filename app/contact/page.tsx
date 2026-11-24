@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
 import LegalPage from "../LegalPage";
 
-export const metadata: Metadata = { title: "Contact" };
+export const metadata: Metadata = {
+  title: "Contact",
+  description: "How to contact Lead Radar, including how to ask for your account to be deleted.",
+  alternates: { canonical: "/contact" },
+};
 
 export default function Contact() {
   const email = process.env.CONTACT_EMAIL;

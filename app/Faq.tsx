@@ -22,6 +22,10 @@ const faqs = [
     a: "From recent public LinkedIn posts that match your keywords, fetched through a third-party service. Each card has an Open post button so you can see the original.",
   },
   {
+    q: "How is this different from a keyword alert?",
+    a: "A keyword alert sends every post that contains your word, including adverts, advice and job ads. Lead Radar reads each post and asks whether the author has the problem right now, so most of what an alert would send gets a low score and you see only the 10 best. It is still an AI's judgement, so read a post before you reach out.",
+  },
+  {
     q: "How is the 1 to 10 score decided?",
     a: "An AI reads each post and asks one question: is the author clearly describing a real, current problem that your product would solve? Job ads, promotions and general advice get low scores. The one-line reason under each name tells you why.",
   },
@@ -50,12 +54,24 @@ const faqs = [
     a: `${FREE_SEARCHES} searches in total. After that you can choose a paid plan, shown in the Pricing section on this page.`,
   },
   {
+    q: "Will I get removed or blocked for reaching out?",
+    a: "Lead Radar can't control that, because you send every message yourself. A good note is short, quotes the person's own post, and says plainly what you do. Don't send the same note to many people, and follow LinkedIn's rules and the laws about unsolicited messages where you live.",
+  },
+  {
+    q: "What does \"Fill from my website\" do?",
+    a: "You type your website address and Lead Radar reads that one public page. An AI then drafts the three boxes (what you do, who it's for, keywords) for you to check and edit. We don't save the address or the page, and we only read public pages.",
+  },
+  {
     q: "Can I save my results?",
-    a: "Yes. Download CSV saves the current results as a spreadsheet, including the full post text, your score reasons and the draft notes.",
+    a: "Yes, two ways. Press Save on a lead to keep it in your Saved leads list, or use Download CSV to save the current results as a spreadsheet with the full post text, your score reasons and the draft notes.",
+  },
+  {
+    q: "How do saved leads work?",
+    a: "Sign in and press Save on any lead in your results. It appears in the Saved leads section, where you can set a status (new, contacted, replied, won or not a fit), file it in a list and add a private note. A small dashboard counts your leads by status. You set the statuses yourself: Lead Radar never contacts anyone. You can keep up to 200 saved leads, and remove one, remove all, or delete your account at any time.",
   },
   {
     q: "What do you store about me?",
-    a: "Your email, your password in scrambled form (never the password itself), your plan and how many searches you've used. Your search words aren't saved, and finished results are deleted after 2 hours. Use Download CSV if you want to keep a list.",
+    a: "Your email, your password in scrambled form (never the password itself), your plan and how many searches you've used. Your search words aren't saved, and finished results are deleted after 2 hours. Leads you press Save on are kept, with your list, status and notes, until you remove them or delete your account.",
   },
   {
     q: "How do I delete my account?",

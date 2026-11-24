@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { toCsv } from "@/lib/toCsv";
 import AuthPanel from "./AuthPanel";
+import KeywordHint from "./KeywordHint";
+import SiteFill from "./SiteFill";
 import { pollJob, rememberJob, savedJob, type JobStage } from "./pollJob";
 import SearchProgress from "./SearchProgress";
 import type { LeadWithDraft } from "@/lib/types";
@@ -16,10 +18,12 @@ export default function SearchForm() {
   const [sample, setSample] = useState(false);
   const [total, setTotal] = useState(0);
   const [copied, setCopied] = useState<number | null>(null);
+  const [savedUrls, setSavedUrls] = useState<Set<string>>(new Set()); // post links already in Saved leads
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [left, setLeft] = useState<number | null>(null);
   const [stage, setStage] = useState<JobStage>("collecting");
   const [notify, setNotify] = useState(false);
+  const [signupsClosed, setSignupsClosed] = useState(false);
   const [banner, setBanner] = useState("");
   const [askDelete, setAskDelete] = useState(false);
   const [deleteError, setDeleteError] = useState("");
@@ -31,8 +35,10 @@ export default function SearchForm() {
     const d = await fetch("/api/me")
       .then((r) => r.json())
       .catch(() => null);
+    setSignupsClosed(!!d?.signupsClosed);
     setMe(d?.user ? { ...d.user, needsVerification: d.needsVerification } : null);
     setLeft(d?.user ? d.left : null);
+    window.dispatchEvent(new Event("lr-auth")); // lets the sample section hide or return (see TrySample)
     return d?.user as Me | null | undefined;
   }
 
@@ -164,6 +170,33 @@ export default function SearchForm() {
     setLeads((prev) => prev && prev.map((l, j) => (j === i ? { ...l, draft } : l)));
   }
 
+  // Which of these results are already saved, so the button can say "Saved". Checked again whenever the
+  // Saved leads list changes (a lead removed there becomes saveable here again).
+  useEffect(() => {
+    if (!leads || sample) return;
+    const check = () =>
+      fetch("/api/leads?urls=1")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => d && setSavedUrls(new Set<string>(d.urls)))
+        .catch(() => {});
+    check();
+    window.addEventListener("lr-saved", check);
+    return () => window.removeEventListener("lr-saved", check);
+  }, [leads, sample]);
+
+  async function saveLead(lead: LeadWithDraft) {
+    setError("");
+    const res = await fetch("/api/leads", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ lead }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return setError(data.error ?? "Couldn't save that lead.");
+    setSavedUrls((prev) => new Set(prev).add(lead.url));
+    window.dispatchEvent(new Event("lr-saved")); // the Saved leads list below refreshes
+  }
+
   async function copy(i: number, text: string) {
     await navigator.clipboard.writeText(text);
     setCopied(i);
@@ -184,7 +217,7 @@ export default function SearchForm() {
   if (me === undefined) return null;
   // A reset link shows the new-password form even if someone is already signed in.
   const resetLink = new URLSearchParams(window.location.search).has("reset");
-  if (me === null || resetLink) return <AuthPanel onDone={refreshMe} />;
+  if (me === null || resetLink) return <AuthPanel onDone={refreshMe} signupsClosed={signupsClosed} />;
 
   return (
     <>
@@ -211,16 +244,19 @@ export default function SearchForm() {
         <form onSubmit={deleteAccount} className="danger-box">
           <p>This permanently deletes your account and everything we keep about it. Type your password to confirm.</p>
           <input name="password" type="password" required autoComplete="current-password" aria-label="Password" />
-          <button type="submit" className="danger">
-            Delete my account
-          </button>{" "}
-          <button type="button" className="secondary" onClick={() => setAskDelete(false)}>
-            Cancel
-          </button>
+          <div className="btn-row">
+            <button type="submit" className="danger">
+              Delete my account
+            </button>
+            <button type="button" className="secondary" onClick={() => setAskDelete(false)}>
+              Cancel
+            </button>
+          </div>
           {deleteError && <p className="error">{deleteError}</p>}
         </form>
       )}
       <form onSubmit={search}>
+        <SiteFill />
         <label>
           What my product does
           <textarea name="product" required placeholder="e.g. I automate invoicing for freelancers" />
@@ -231,8 +267,9 @@ export default function SearchForm() {
         </label>
         <label>
           3 keywords (separated by commas)
-          <input name="keywords" required placeholder="e.g. invoices, billing, freelancer" />
+          <input name="keywords" required placeholder="e.g. invoicing, late payments, freelancer" />
         </label>
+        <KeywordHint />
         <label className="check">
           <input
             type="checkbox"
@@ -266,7 +303,10 @@ export default function SearchForm() {
       {leads && (
         <section>
           <div className="results-bar">
-            <p className="note">{sample ? "Sample data: these 5 leads are fake." : `Top ${leads.length} of ${total} recent posts.`}</p>
+            <p className="note">
+              {sample ? "Sample data: these 5 leads are fake." : `Top ${leads.length} of ${total} recent posts.`}{" "}
+              <a href="/how-scoring-works">How scores work</a>
+            </p>
             <button type="button" className="secondary" onClick={downloadCsv}>
               Download CSV
             </button>
@@ -303,6 +343,16 @@ export default function SearchForm() {
                 <a className="button secondary" href={lead.url} target="_blank" rel="noopener noreferrer">
                   Open post
                 </a>
+                {lead.profileUrl && (
+                  <a className="button secondary" href={lead.profileUrl} target="_blank" rel="noopener noreferrer">
+                    View profile
+                  </a>
+                )}
+                {!sample && (
+                  <button type="button" className="secondary" disabled={savedUrls.has(lead.url)} onClick={() => saveLead(lead)}>
+                    {savedUrls.has(lead.url) ? "Saved ✓" : "Save"}
+                  </button>
+                )}
               </div>
             </article>
           ))}

@@ -73,6 +73,70 @@ const logLink = (kind, email) => {
   return m ? m[1] : null;
 };
 
+async function waitlistChecks() {
+  // A separate copy of the app with sign-ups closed. It has its own port, database and build folder.
+  const port = 3101;
+  const base = `http://localhost:${port}`;
+  const env = {
+    ...process.env,
+    PORT: String(port),
+    DB_PATH: path.join(tmp, "waitlist.db"),
+    NEXT_DIST_DIR: ".next-test2",
+    APIFY_TOKEN: "",
+    GEMINI_API_KEY: "",
+    RESEND_API_KEY: "",
+    LAUNCH_MODE: "waitlist",
+    APP_URL: base,
+    NODE_ENV: "development",
+  };
+  const child = spawn(process.execPath, [path.join(root, "node_modules", "next", "dist", "bin", "next"), "dev", "-p", String(port)], {
+    cwd: root,
+    env,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  let log = "";
+  child.stdout.on("data", (d) => (log += d));
+  child.stderr.on("data", (d) => (log += d));
+  const post = async (url, body, ip) => {
+    const res = await fetch(base + url, { method: "POST", headers: { "Content-Type": "application/json", "X-Forwarded-For": ip }, body: JSON.stringify(body) });
+    return { status: res.status, json: await res.json().catch(() => null) };
+  };
+  try {
+    let up = false;
+    for (let i = 0; i < 120 && !up; i++) {
+      try {
+        up = (await fetch(base + "/api/me")).status === 200;
+      } catch {}
+      if (!up) await sleep(1000);
+    }
+    if (!up) throw new Error("waitlist test server did not start:\n" + log.slice(-800));
+
+    console.log("\nwaitlist mode (sign-ups closed)");
+    const me = await (await fetch(base + "/api/me")).json();
+    check("the page is told sign-ups are closed", me.signupsClosed === true);
+    const su = await post("/api/auth/signup", { email: "new@example.com", password: "correct horse battery" }, "10.9.0.1");
+    check("sign-up is refused while closed", su.status === 403 && su.json?.waitlist === true);
+    check("a bad waitlist email is refused", (await post("/api/waitlist", { email: "nope" }, "10.9.0.2")).status === 400);
+    const w1 = await post("/api/waitlist", { email: "early@example.com" }, "10.9.0.3");
+    const w2 = await post("/api/waitlist", { email: "early@example.com" }, "10.9.0.4");
+    check("joining the waitlist works", w1.status === 200 && w1.json?.ok === true);
+    check("same answer if the email is already on the list", w2.status === 200 && w2.json?.message === w1.json?.message);
+    const db = new DatabaseSync(path.join(tmp, "waitlist.db"));
+    check("the email is stored once", db.prepare("SELECT COUNT(*) AS c FROM waitlist WHERE email = ?").get("early@example.com").c === 1);
+    db.close();
+    const s = [];
+    for (let i = 0; i < 6; i++) s.push((await post("/api/waitlist", { email: `w${i}@example.com` }, "10.9.0.9")).status);
+    check("the waitlist is limited per address (429 after 5)", s[5] === 429, s.join(","));
+    const home = await (await fetch(base + "/")).text();
+    check("the front page offers early access", home.includes("Get early access"));
+  } finally {
+    if (child.exitCode === null) {
+      if (process.platform === "win32") spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore" });
+      else child.kill();
+    }
+  }
+}
+
 async function startServer() {
   const env = {
     ...process.env,
@@ -90,6 +154,7 @@ async function startServer() {
     DODO_PRODUCT_PRO: "pdt_test_pro",
     APP_URL: BASE,
     SAMPLE_DAILY_CAP: "100",
+    CONTACT_EMAIL: "help@example.com",
     NODE_ENV: "development",
   };
   const child = spawn(process.execPath, [path.join(root, "node_modules", "next", "dist", "bin", "next"), "dev", "-p", String(PORT)], {
@@ -231,6 +296,83 @@ async function run() {
     check("/api/me reports 0 samples left", (await a.call("/api/me")).json?.sampleLeft === 0);
   }
 
+
+  console.log("\nsaved leads");
+  {
+    const lead = (n, extra = {}) => ({
+      url: `https://example.com/saved-post/${n}`, name: "Pat Example", headline: "Freelance designer",
+      post: "Chasing a late invoice again this week and it is wearing me out.", postedAt: "2026-10-30", score: 8,
+      reason: "Describes a current problem", draft: "Hi Pat, I saw your post.", ...extra,
+    });
+    const save = (who, l, extra = {}) => who.call("/api/leads", { method: "POST", body: { lead: l, ...extra } });
+    check("saved leads need sign-in (401)", (await person("10.0.6.1").call("/api/leads")).status === 401);
+    check("saving needs sign-in (401)", (await save(person("10.0.6.2"), lead(1))).status === 401);
+
+    check("a lead can be saved", (await save(a, lead(1))).json?.saved === true);
+    check("saving the same post again changes nothing", (await save(a, lead(1))).json?.saved === false);
+    check("a non-web link is refused (400)", (await save(a, lead(2, { url: "javascript:alert(1)" }))).status === 400);
+    check("a lead with no post is refused (400)", (await save(a, lead(3, { post: "   " }))).status === 400);
+    await save(a, lead(4), { list: "  Warm   leads " });
+    const all = await a.call("/api/leads");
+    check("the list shows both leads", all.json?.leads?.length === 2);
+    check("lists are General plus the tidied new name", all.json?.lists?.join("|") === "General|Warm leads", JSON.stringify(all.json?.lists));
+    check("both start as New", all.json?.counts?.new === 2);
+    check("?urls=1 returns only the links", (await a.call("/api/leads?urls=1")).json?.urls?.length === 2);
+
+    // the author's LinkedIn profile link: only a plain https linkedin.com/in/... address is kept
+    await save(a, lead(5, { profileUrl: "https://uk.linkedin.com/in/pat-example/?utm_source=x#top" }));
+    await save(a, lead(6, { profileUrl: "javascript:alert(1)" }));
+    await save(a, lead(7, { profileUrl: "https://evil.example.com/in/pat" }));
+    await save(a, lead(8, { profileUrl: "https://www.linkedin.com/company/acme" }));
+    const withProfiles = (await a.call("/api/leads")).json.leads;
+    const profileOf = (n) => withProfiles.find((l) => l.url.endsWith("/" + n))?.profileUrl;
+    check("a LinkedIn profile link is kept, tidied (no query or fragment)", profileOf(5) === "https://www.linkedin.com/in/pat-example/", String(profileOf(5)));
+    check("a lead saved without a profile link has none", profileOf(1) === "");
+    check("a javascript: profile link is dropped", profileOf(6) === "");
+    check("a profile link on another site is dropped", profileOf(7) === "");
+    check("a LinkedIn company page is not a profile link", profileOf(8) === "");
+    for (const n of [5, 6, 7, 8]) await a.call(`/api/leads/${withProfiles.find((l) => l.url.endsWith("/" + n)).id}`, { method: "DELETE" });
+
+    const id1 = all.json.leads.find((l) => l.url.endsWith("/1")).id;
+    const p1 = await a.call(`/api/leads/${id1}`, { method: "PATCH", body: { status: "contacted", note: "Sent a note Tuesday", list: "Warm leads", draft: "Edited draft" } });
+    const l1 = p1.json?.lead;
+    check("status, note, list and draft can be changed", p1.status === 200 && l1?.status === "contacted" && l1?.note === "Sent a note Tuesday" && l1?.list === "Warm leads" && l1?.draft === "Edited draft");
+    check("an unknown status is refused (400)", (await a.call(`/api/leads/${id1}`, { method: "PATCH", body: { status: "boss" } })).status === 400);
+    check("counts follow the statuses", (await a.call("/api/leads")).json?.counts?.contacted === 1);
+    check("long notes are cut to 1000 characters", (await a.call(`/api/leads/${id1}`, { method: "PATCH", body: { note: "x".repeat(5000) } })).json?.lead?.note?.length === 1000);
+    check("a bad id is 404", (await a.call("/api/leads/abc", { method: "DELETE" })).status === 404);
+
+    // a second, confirmed person must not see or touch the first person's leads
+    const o = person("10.0.6.5");
+    const oEmail = "o@example.com";
+    await o.call("/api/auth/signup", { method: "POST", body: { email: oEmail, password: GOOD } });
+    check("an unconfirmed account cannot use saved leads (403)", (await o.call("/api/leads")).status === 403);
+    await sleep(800);
+    const oLink = logLink("Email verification", oEmail);
+    if (oLink) await o.call(new URL(oLink).pathname + new URL(oLink).search);
+    check("another person starts with nothing", (await o.call("/api/leads")).json?.leads?.length === 0);
+    check("another person cannot change my lead (404)", (await o.call(`/api/leads/${id1}`, { method: "PATCH", body: { status: "won" } })).status === 404);
+    check("another person cannot delete my lead (404)", (await o.call(`/api/leads/${id1}`, { method: "DELETE" })).status === 404);
+    check("my lead is untouched", (await a.call("/api/leads")).json?.leads?.find((l) => l.id === id1)?.status === "contacted");
+    check("each person has their own list (the same post can be saved by both)", (await save(o, lead(1))).json?.saved === true);
+
+    // the per-account limit
+    const dbs = new DatabaseSync(DB_PATH);
+    const aId = dbs.prepare("SELECT id FROM users WHERE email = ?").get(emailA).id;
+    const have = dbs.prepare("SELECT COUNT(*) AS c FROM saved_leads WHERE user_id = ?").get(aId).c;
+    const ins = dbs.prepare("INSERT INTO saved_leads (user_id, url, name, post, saved_at, updated_at) VALUES (?, ?, 'Filler', 'filler post text', 1, 1)");
+    for (let i = 0; i < 200 - have; i++) ins.run(aId, `https://example.com/filler/${i}`);
+    dbs.close();
+    const full = await save(a, lead(99));
+    check("at 200 saved leads, saving another is refused (403)", full.status === 403 && full.json?.limitReached === true);
+
+    check("a lead can be removed", (await a.call(`/api/leads/${id1}`, { method: "DELETE" })).status === 200);
+    check("removed means gone", (await a.call("/api/leads")).json?.leads?.every((l) => l.id !== id1));
+    const wiped = await a.call("/api/leads", { method: "DELETE" });
+    check("Delete all removes every saved lead", wiped.status === 200 && wiped.json?.deleted >= 1 && (await a.call("/api/leads")).json?.leads?.length === 0);
+    check("and does not touch other people's", (await o.call("/api/leads")).json?.leads?.length === 1);
+  }
+
   console.log("\nsign-in throttle");
   {
     const t = person("10.0.2.1");
@@ -316,13 +458,59 @@ const wLink = logLink("Email verification", wEmail);
     await send("subscription.cancelled", sub(), { ts: new Date(t0.getTime() + 40000) });
     check("a newer cancel puts the user back on Free", (await plan()) === "free");
     check("deleting needs the right password", (await w.call("/api/account/delete", { method: "POST", body: { password: "nope nope nope" } })).status === 401);
+    await w.call("/api/leads", { method: "POST", body: { lead: { url: "https://example.com/w-saved", name: "Pat", post: "A saved post that must go with the account.", score: 7 } } });
     const del = await w.call("/api/account/delete", { method: "POST", body: { password: GOOD } });
     check("a free account can be deleted", del.status === 200);
     check("they are signed out", (await w.call("/api/me")).json?.user === null);
     check("they can no longer sign in", (await person("10.0.4.2").call("/api/auth/login", { method: "POST", body: { email: wEmail, password: GOOD } })).status === 401);
     const db2 = new DatabaseSync(DB_PATH);
     check("their data is gone from the database", db2.prepare("SELECT COUNT(*) AS c FROM users WHERE email = ?").get(wEmail).c === 0);
+    check("their saved leads are gone too", db2.prepare("SELECT COUNT(*) AS c FROM saved_leads WHERE user_id = ?").get(wid).c === 0);
     db2.close();
+  }
+
+  console.log("\npages and trust");
+  {
+    const get = async (url) => {
+      const res = await fetch(BASE + url);
+      return { status: res.status, text: await res.text(), type: res.headers.get("content-type") || "" };
+    };
+    for (const url of ["/", "/how-scoring-works", "/privacy", "/terms", "/contact"]) {
+      check(`${url} loads`, (await get(url)).status === 200);
+    }
+    const how = await get("/how-scoring-works");
+    check("the scoring page explains the score and its limits", how.text.includes("What the score means") && how.text.includes("Where it gets things wrong"));
+    const missing = await get("/no-such-page");
+    check("an unknown address shows a friendly 404", missing.status === 404 && missing.text.includes("Page not found"));
+    const sec = await get("/.well-known/security.txt");
+    check("security.txt lists the contact address", sec.status === 200 && sec.text.includes("Contact: mailto:help@example.com") && sec.text.includes("Expires:"));
+    const sitemap = await get("/sitemap.xml");
+    check("the sitemap lists the scoring page", sitemap.text.includes("/how-scoring-works"));
+    const home = await get("/");
+    check("the front page has a skip link", home.text.includes("Skip to content"));
+    check("the front page has structured data", home.text.includes("application/ld+json") && home.text.includes('"Organization"'));
+    check("the front page has a canonical address", /rel="canonical"/.test(home.text));
+    check("the pricing small print is shown", home.text.includes("can be wrong"));
+    check("the front page has the trust section", home.text.includes("You press send") && home.text.includes("It never sends for you"));
+    check("the front page has the use-case section", home.text.includes("Your first ten clients"));
+    check("the FAQ explains the difference from a keyword alert", home.text.includes("keyword alert"));
+  }
+
+  console.log("\nfill from my website (only public websites are read)");
+  {
+    const site = (url, ip = "10.0.2.1") => person(ip).call("/api/profile", { method: "POST", body: { url } });
+    check("no address is refused (400)", (await site("")).status === 400);
+    // none of these may be fetched: they are refused before any network call is made
+    const blocked = [
+      "http://localhost", "http://127.0.0.1", "http://169.254.169.254/latest/meta-data", "http://[::1]/", "http://10.0.0.5",
+      "http://192.168.1.1", "http://172.16.0.1", "http://0.0.0.0", "http://[::ffff:127.0.0.1]/", "http://intranet",
+      "http://app.localhost", "file:///etc/passwd", "ftp://example.com", "http://example.com:8080", "http://user:pass@example.com",
+    ];
+    for (const url of blocked) {
+      const r = await site(url, "10.0.2." + (blocked.indexOf(url) + 10));
+      check(`refuses ${url} (400)`, r.status === 400, String(r.status));
+    }
+    check("a public address is accepted, then needs the AI key (503)", (await site("example.com", "10.0.2.80")).status === 503);
   }
 
   console.log("\nsign-up limit per address");
@@ -339,6 +527,7 @@ const wLink = logLink("Email verification", wEmail);
   try {
     child = await startServer();
     await run();
+    await waitlistChecks();
   } catch (err) {
     failed.push("test run crashed");
     console.log("\nFAIL  " + (err && err.message ? err.message : err));

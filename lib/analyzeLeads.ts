@@ -10,6 +10,11 @@ const MAX_POST_CHARS = 800;
 
 export type Analysis = { score: number; reason: string };
 
+// Which model actually answered the last call (it can differ from the one asked for, after a fallback).
+// Only the development scoring check reads this.
+let lastModel = "";
+export const lastModelUsed = () => lastModel;
+
 // Rates every lead in one Gemini call. Returns null only when there is no key at all
 // (local development); if Gemini is configured but fails, it throws a JobError.
 export async function analyzeLeads(leads: Lead[], input: SearchInput, mainModel: string = MODEL): Promise<Analysis[] | null> {
@@ -37,7 +42,8 @@ Score 1-3 when the post:
 - praises, reviews or recommends a product or tool;
 - speaks up for a group the author is not part of, or complains about "the industry";
 - teaches, explains, gives tips, or is part of a content series;
-- promotes the author's own service, course or content;
+- promotes the author's own service, course or content, or is a paid partnership, sponsored post or ad, even when it opens with a personal remark (look for "I partnered with", "sponsored", "in collaboration with", "#ad");
+- describes a problem the author used to have and has since solved (a before-and-after story or testimonial): the problem must be current;
 - mentions the topic only in passing, or is a job ad, announcement or news.
 Someone explaining the solution is not someone who has the problem, even when the topic matches exactly.
 
@@ -88,6 +94,7 @@ ${JSON.stringify(items)}`;
   }
 
   const data = await res.json();
+  lastModel = String(data?.modelVersion ?? "");
   const rows: { id: number; score: number; reason: string }[] = JSON.parse(
     data?.candidates?.[0]?.content?.parts?.[0]?.text ?? "[]"
   );

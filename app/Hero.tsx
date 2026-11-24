@@ -1,3 +1,4 @@
+import { signupsClosed } from "@/lib/launch";
 import { FREE_SEARCHES } from "@/lib/plans";
 
 const check = (
@@ -26,7 +27,7 @@ export default function Hero() {
           Try a free sample
         </a>
         <a className="button secondary" href="#app">
-          Create free account
+          {signupsClosed() ? "Get early access" : "Create free account"}
         </a>
       </div>
       <p className="hero-note">

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import WaitlistForm from "./WaitlistForm";
 
 type Mode = "login" | "signup" | "forgot" | "reset";
 
@@ -11,7 +12,7 @@ const titles: Record<Mode, string> = {
   reset: "Choose a new password",
 };
 
-export default function AuthPanel({ onDone }: { onDone: () => void }) {
+export default function AuthPanel({ onDone, signupsClosed = false }: { onDone: () => void; signupsClosed?: boolean }) {
   // A reset link opens the page with ?reset=<token>. This panel only renders in the browser.
   const [resetToken] = useState(() => new URLSearchParams(window.location.search).get("reset") ?? "");
   const [mode, setMode] = useState<Mode>(resetToken ? "reset" : "signup");
@@ -54,6 +55,8 @@ export default function AuthPanel({ onDone }: { onDone: () => void }) {
     }
   }
 
+  if (signupsClosed && mode === "signup") return <WaitlistForm onSignIn={() => go("login")} />;
+
   return (
     <form key={mode} onSubmit={submit}>
       <h2 className="section-title">{titles[mode]}</h2>
@@ -80,31 +83,33 @@ export default function AuthPanel({ onDone }: { onDone: () => void }) {
         </label>
       )}
 
-      <button type="submit" disabled={busy}>
-        {busy
-          ? "Please wait..."
-          : { signup: "Create account", login: "Sign in", forgot: "Send reset link", reset: "Change password" }[mode]}
-      </button>{" "}
-      {mode === "signup" && (
-        <button type="button" className="secondary" onClick={() => go("login")}>
-          I already have an account
+      <div className="btn-row">
+        <button type="submit" disabled={busy}>
+          {busy
+            ? "Please wait..."
+            : { signup: "Create account", login: "Sign in", forgot: "Send reset link", reset: "Change password" }[mode]}
         </button>
-      )}
-      {mode === "login" && (
-        <>
-          <button type="button" className="secondary" onClick={() => go("signup")}>
-            Create an account
-          </button>{" "}
-          <button type="button" className="link" onClick={() => go("forgot")}>
-            Forgot password?
+        {mode === "signup" && (
+          <button type="button" className="secondary" onClick={() => go("login")}>
+            I already have an account
           </button>
-        </>
-      )}
-      {(mode === "forgot" || mode === "reset") && (
-        <button type="button" className="secondary" onClick={() => go("login")}>
-          Back to sign in
-        </button>
-      )}
+        )}
+        {mode === "login" && (
+          <>
+            <button type="button" className="secondary" onClick={() => go("signup")}>
+              Create an account
+            </button>
+            <button type="button" className="link" onClick={() => go("forgot")}>
+              Forgot password?
+            </button>
+          </>
+        )}
+        {(mode === "forgot" || mode === "reset") && (
+          <button type="button" className="secondary" onClick={() => go("login")}>
+            Back to sign in
+          </button>
+        )}
+      </div>
       {error && <p className="error">{error}</p>}
     </form>
   );

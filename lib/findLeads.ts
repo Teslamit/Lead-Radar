@@ -1,10 +1,11 @@
 import { fakeLeads } from "./fakeLeads";
-import type { Lead, SearchInput } from "./types";
+import { cleanProfileUrl, type Lead, type SearchInput } from "./types";
 
 const DEFAULT_SOURCE = "yugenox"; // main LinkedIn post source (see SOURCES below)
-// Posts fetched per keyword. Fewer means a faster search (the better source is slow), more means
-// more leads to choose from. Override with POSTS_PER_KEYWORD in .env.local.
-const POSTS_PER_KEYWORD = Number(process.env.POSTS_PER_KEYWORD) || 5;
+// Posts asked for per keyword. Tested 2026-10 with the yugenox source: 5 per keyword gave only 3 to 4
+// usable leads in ~105 s; 10 per keyword gave ~22 in ~260 s. Too few leads is worse than a slower
+// search, so the default is 10. Override with POSTS_PER_KEYWORD in .env.local.
+const POSTS_PER_KEYWORD = Number(process.env.POSTS_PER_KEYWORD) || 10;
 const MAX_LEADS = 50; // candidates sent to Gemini; the caller keeps only the top few
 
 // Job ads and job-board accounts: these match keywords but nobody has the problem.
@@ -22,7 +23,7 @@ const PROBLEM_SIGNALS = [
   /\?/,
 ];
 
-type Post = { url?: string; text?: string; name?: string; headline?: string; postedAt?: unknown; isCompany?: boolean };
+type Post = { url?: string; text?: string; name?: string; headline?: string; postedAt?: unknown; isCompany?: boolean; profileUrl?: unknown };
 
 async function runActor(actor: string, input: object, timeoutMs: number): Promise<any[]> {
   const res = await fetch(`https://api.apify.com/v2/acts/${actor}/run-sync-get-dataset-items`, {
@@ -41,11 +42,11 @@ async function runActor(actor: string, input: object, timeoutMs: number): Promis
 const SOURCES: Record<string, (keywords: string[]) => Promise<Post[]>> = {
   yugenox: async (keywords) =>
     (await runActor("yugenox~linkedin-post-search", { searchQueries: keywords, maxPosts: POSTS_PER_KEYWORD, datePosted: "past-month" }, 280_000)).map(
-      (p) => ({ url: p.postUrl, text: p.text, name: p.author, headline: p.authorHeadline ?? "", postedAt: p.postedAt, isCompany: p.authorType === "company" })
+      (p) => ({ url: p.postUrl, text: p.text, name: p.author, headline: p.authorHeadline ?? "", postedAt: p.postedAt, isCompany: p.authorType === "company", profileUrl: p.profileUrl })
     ),
   data_pool: async (keywords) =>
     (await runActor("data_pool~linkedin-post-scraper", { keywords, maxItems: POSTS_PER_KEYWORD, sortBy: "date_posted" }, 120_000)).map(
-      (p) => ({ url: p.postUrl, text: p.text, name: p.author?.name, headline: p.author?.headline ?? "", postedAt: p.postedAtIso, isCompany: p.author?.type === "company" })
+      (p) => ({ url: p.postUrl, text: p.text, name: p.author?.name, headline: p.author?.headline ?? "", postedAt: p.postedAtIso, isCompany: p.author?.type === "company", profileUrl: p.author?.profileUrl })
     ),
 };
 
@@ -57,7 +58,9 @@ function toLeads(posts: Post[]): Lead[] {
     if (HIRING.test(p.text) || JOB_BOARD_NAME.test(p.name ?? "")) continue;
     seen.add(p.url);
     const when = new Date(p.postedAt as string | number);
+    const profileUrl = cleanProfileUrl(p.profileUrl);
     leads.push({
+      ...(profileUrl && { profileUrl }),
       name: p.name ?? "Unknown",
       headline: p.headline ?? "",
       post: p.text,

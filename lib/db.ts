@@ -53,6 +53,10 @@ db.exec(`
     at INTEGER NOT NULL
   );
   CREATE INDEX IF NOT EXISTS signup_attempts_at ON signup_attempts (at);
+  CREATE TABLE IF NOT EXISTS waitlist (
+    email TEXT PRIMARY KEY,
+    created_at INTEGER NOT NULL
+  );
   CREATE TABLE IF NOT EXISTS email_verifications (
     token_hash TEXT PRIMARY KEY,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -71,6 +75,11 @@ try {
 // Older databases made before a column existed: add it.
 try {
   db.exec("ALTER TABLE search_jobs ADD COLUMN refund TEXT");
+} catch {
+  // already there
+}
+try {
+  db.exec("ALTER TABLE saved_leads ADD COLUMN profile_url TEXT NOT NULL DEFAULT ''");
 } catch {
   // already there
 }
@@ -102,6 +111,31 @@ db.exec(`
     at INTEGER NOT NULL
   );
   CREATE INDEX IF NOT EXISTS sample_attempts_at ON sample_attempts (at);
+  CREATE TABLE IF NOT EXISTS site_reads (
+    id INTEGER PRIMARY KEY,
+    ip TEXT NOT NULL,
+    at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS site_reads_at ON site_reads (at);
+  CREATE TABLE IF NOT EXISTS saved_leads (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    url TEXT NOT NULL,
+    name TEXT NOT NULL,
+    headline TEXT NOT NULL DEFAULT '',
+    post TEXT NOT NULL,
+    posted_at TEXT NOT NULL DEFAULT '',
+    score INTEGER NOT NULL DEFAULT 0,
+    reason TEXT NOT NULL DEFAULT '',
+    draft TEXT NOT NULL DEFAULT '',
+    list_name TEXT NOT NULL DEFAULT 'General',
+    status TEXT NOT NULL DEFAULT 'new',
+    note TEXT NOT NULL DEFAULT '',
+    saved_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    UNIQUE (user_id, url)
+  );
+  CREATE INDEX IF NOT EXISTS saved_leads_user ON saved_leads (user_id, saved_at);
   CREATE TABLE IF NOT EXISTS search_jobs (
     id TEXT PRIMARY KEY,
     user_id INTEGER,

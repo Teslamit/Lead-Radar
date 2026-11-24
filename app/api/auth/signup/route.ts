@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { hashPassword, startSession, validCredentials } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { signupsClosed } from "@/lib/launch";
 import { clientIp } from "@/lib/loginLimit";
 import { requireVerification, sendVerification, siteBase } from "@/lib/verification";
 
@@ -9,6 +10,9 @@ const SIGNUPS_PER_DAY = 5;
 const DAY = 24 * 60 * 60 * 1000;
 
 export async function POST(req: Request) {
+  if (signupsClosed()) {
+    return NextResponse.json({ error: "Sign-ups are not open yet. Join the waitlist and we will tell you when they open.", waitlist: true }, { status: 403 });
+  }
   const body = await req.json().catch(() => null);
   const creds = validCredentials(body?.email, body?.password);
   if (!creds) {

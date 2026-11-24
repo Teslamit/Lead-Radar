@@ -6,7 +6,7 @@ export default function LegalPage({ title, updated, children }: { title: string;
   return (
     <>
       <Nav />
-      <main className="legal">
+      <main id="main" className="legal">
         <h1>{title}</h1>
         {updated && <p className="note">Last updated: {updated}</p>}
         {children}

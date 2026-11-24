@@ -13,3 +13,7 @@ gtm/seen.json
 backups
 .next-test
 .next-build
+.next-test2
+
+# exported lead lists (other people's posts)
+lead-radar-saved.csv

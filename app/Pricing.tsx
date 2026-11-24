@@ -48,6 +48,10 @@ export default function Pricing() {
           </div>
         ))}
       </div>
+      <p className="note small-print">
+        A search checks up to about 50 recent public LinkedIn posts and shows your 10 best leads. A sample shows 1 lead. Scores are
+        an AI's judgement and can be wrong: <a href="/how-scoring-works">see how scoring works</a>.
+      </p>
       {error && <p className="error">{error}</p>}
     </section>
   );

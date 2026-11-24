@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { analyzeLeads } from "@/lib/analyzeLeads";
+import { analyzeLeads, lastModelUsed } from "@/lib/analyzeLeads";
 import { fixtureInput, fixtures } from "@/lib/scoreFixtures";
 
 // Development only: checks Gemini's scoring against a small answer key (lib/scoreFixtures.ts).
@@ -17,6 +17,7 @@ export async function GET(req: Request) {
     if (!leads.length) return NextResponse.json({ error: "No finished job with leads for that id." }, { status: 404 });
     const rated = await analyzeLeads(leads, fixtureInput, model);
     return NextResponse.json({
+      used: lastModelUsed(),
       rows: leads.map((l, i) => ({ name: l.name, before: l.score, now: rated?.[i]?.score, reason: rated?.[i]?.reason, post: String(l.post).replace(/\s+/g, " ").slice(0, 160) })),
     });
   }
@@ -28,5 +29,5 @@ export async function GET(req: Request) {
     const pass = f.expect === "high" ? score >= 7 : score <= 3;
     return { case: f.lead.name, expect: f.expect, why: f.why, score, pass, reason: rated[i]?.reason };
   });
-  return NextResponse.json({ model: model ?? "default", seconds: Math.round((Date.now() - started) / 100) / 10, passed: rows.filter((r) => r.pass).length, of: rows.length, rows });
+  return NextResponse.json({ model: model ?? "default", used: lastModelUsed(), seconds: Math.round((Date.now() - started) / 100) / 10, passed: rows.filter((r) => r.pass).length, of: rows.length, rows });
 }

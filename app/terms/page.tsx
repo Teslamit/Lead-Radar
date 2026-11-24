@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
 import LegalPage from "../LegalPage";
 
-export const metadata: Metadata = { title: "Terms" };
+export const metadata: Metadata = {
+  title: "Terms",
+  description: "The terms for using Lead Radar: what it is, your account, how you use the leads, and plans and payment.",
+  alternates: { canonical: "/terms" },
+};
 
 export default function Terms() {
   return (

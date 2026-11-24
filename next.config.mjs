@@ -7,6 +7,9 @@ if (isProd && !process.env.APP_URL && !process.env.NEXT_DIST_DIR) {
 const nextConfig = {
   // The tests build into their own folder so they never clash with a running dev server.
   distDir: process.env.NEXT_DIST_DIR || ".next",
+  async rewrites() {
+    return [{ source: "/.well-known/security.txt", destination: "/api/security-txt" }];
+  },
   async headers() {
     return [
       {
