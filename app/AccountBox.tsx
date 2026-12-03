@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import CancelPlan from "./CancelPlan";
+import { PAID_DAYS } from "@/lib/plans";
 import { toast } from "./ui";
 
-// "Account settings" at the bottom of the dashboard: reminder emails (paid plans) and account deletion.
-export default function AccountBox({ email, paid, reminderEmails, hasBilling = false }: { email: string; paid: boolean; reminderEmails: boolean; hasBilling?: boolean }) {
+// "Account settings" at the bottom of the dashboard: the paid plan's end date, reminder emails
+// (paid plans) and account deletion.
+export default function AccountBox({ email, paid, reminderEmails, planName = "", paidUntil = "" }: { email: string; paid: boolean; reminderEmails: boolean; planName?: string; paidUntil?: string }) {
   const [reminders, setReminders] = useState(reminderEmails);
   const [deleteError, setDeleteError] = useState("");
 
@@ -43,13 +44,15 @@ export default function AccountBox({ email, paid, reminderEmails, hasBilling = f
       <p className="note">
         Signed in as {email}. Forgot your password? Sign out and use "Forgot password?" on the sign-in page.
       </p>
-      {hasBilling && (
+      {paid && paidUntil && (
         <div className="billing-row">
           <div>
             <b>Billing</b>
-            <p className="note">Cancel your plan here. To switch between Starter and Pro, choose the other plan under Plans. Payments are handled by Razorpay.</p>
+            <p className="note">
+              {planName} plan, paid until {paidUntil}. It doesn't renew by itself, so there's nothing to cancel: it goes back to Free after
+              that date. To keep it, choose "Add {PAID_DAYS} days" under Plans. Payments are handled by Razorpay.
+            </p>
           </div>
-          <CancelPlan />
         </div>
       )}
       {paid && (
@@ -60,7 +63,7 @@ export default function AccountBox({ email, paid, reminderEmails, hasBilling = f
       )}
       <form onSubmit={deleteAccount} className="danger-box">
         <p>
-          <b>Delete account.</b> This permanently deletes your account and everything we keep about it. Type your password to confirm.
+          <b>Delete account.</b> This permanently deletes your account and everything we keep about it{paid ? ", and ends your paid plan" : ""}. Type your password to confirm.
         </p>
         <input name="password" type="password" required autoComplete="current-password" aria-label="Password" />
         <div className="btn-row">

@@ -29,7 +29,7 @@ export default function Terms() {
       <p>Posts come from a third-party service, and ratings are made by an AI, so they can be wrong or incomplete. We don't promise that you'll find any leads or win any customers.</p>
 
       <h2>Plans and payment</h2>
-      <p>The plans, prices and search limits are the ones shown in the Pricing section on the home page. They can change. Payments are handled by Razorpay. A paid plan starts once Razorpay confirms your payment.</p>
+      <p>The plans, prices and search limits are the ones shown in the Pricing section on the home page. They can change. Payments are handled by Razorpay. A paid plan starts once Razorpay confirms your payment and lasts 30 days. It does not renew by itself: to keep it, pay again.</p>
 
       <h2>Availability</h2>
       <p>The service is provided as it is. It may be slow, change or be unavailable at times, and we may update these terms. We'll change the date at the top when we do.</p>

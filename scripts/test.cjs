@@ -2,7 +2,7 @@
 // Starts its OWN copy of the app on port 3100 with a throwaway database and no Apify, Gemini,
 // Razorpay or email keys, so it costs nothing, uses the 5 fake leads, and never touches real data.
 // It checks sign-up, email confirmation, search limits, the background jobs and their refunds,
-// samples, sign-in throttling, password reset, the payment webhook, account deletion and headers.
+// samples, sign-in throttling, password reset, payment checks, account deletion and headers.
 const { spawn } = require("child_process");
 const fs = require("fs");
 const os = require("os");
@@ -15,7 +15,7 @@ const PORT = 3100;
 const BASE = `http://localhost:${PORT}`;
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "lead-radar-test-"));
 const DB_PATH = path.join(tmp, "test.db");
-const WEBHOOK_SECRET = "lead-radar-test-webhook-secret";
+const KEY_SECRET = "lead-radar-test-key-secret";
 
 let serverLog = "";
 let passed = 0;
@@ -191,11 +191,9 @@ async function startServer(extraEnv = {}) {
     APIFY_TOKEN: "",
     GEMINI_API_KEY: "",
     RESEND_API_KEY: "",
+    // no key id, so checkout can't reach Razorpay; the secret lets the signature check be tested
     RAZORPAY_KEY_ID: "",
-    RAZORPAY_KEY_SECRET: "",
-    RAZORPAY_WEBHOOK_SECRET: WEBHOOK_SECRET,
-    RAZORPAY_PLAN_STARTER: "plan_test_starter",
-    RAZORPAY_PLAN_PRO: "plan_test_pro",
+    RAZORPAY_KEY_SECRET: KEY_SECRET,
     APP_URL: BASE,
     SAMPLE_DAILY_CAP: "100",
     CONTACT_EMAIL: "help@example.com",
@@ -514,75 +512,74 @@ async function run() {
     }
   }
 
-  console.log("\npayment webhook");
+  console.log("\npayments");
   const w = person("10.0.4.1");
   const wEmail = "w@example.com";
   await w.call("/api/auth/signup", { method: "POST", body: { email: wEmail, password: GOOD } });
   await confirmAndSignIn(w, wEmail, GOOD);
   {
+    // Orders are put in the database by hand (checkout can't reach Razorpay here); the page's
+    // confirm call is then tested with signatures made the way Razorpay makes them.
     const db = new DatabaseSync(DB_PATH);
     const wid = db.prepare("SELECT id FROM users WHERE email = ?").get(wEmail).id;
+    const otherId = db.prepare("SELECT id FROM users WHERE id != ? LIMIT 1").get(wid).id;
+    const order = db.prepare("INSERT INTO payments (order_id, user_id, plan, amount, created_at) VALUES (?, ?, ?, ?, ?)");
+    order.run("order_W1", wid, "pro", 249900, Date.now());
+    order.run("order_W2", wid, "starter", 79900, Date.now());
+    order.run("order_W3", wid, "pro", 249900, Date.now());
+    order.run("order_X", otherId, "pro", 249900, Date.now());
     db.close();
-    let n = 0;
-    const send = async (type, data, { ts = new Date(), id, secret = WEBHOOK_SECRET } = {}) => {
-      const msgId = id ?? `msg_${++n}_${Date.now()}`;
-      const body = JSON.stringify({ entity: "event", event: type, contains: ["subscription"], payload: { subscription: { entity: data } }, created_at: Math.floor(ts.getTime() / 1000) });
-      const res = await fetch(BASE + "/api/webhooks/razorpay", {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-razorpay-event-id": msgId,
-          "x-razorpay-signature": crypto.createHmac("sha256", secret).update(body).digest("hex"),
-        },
-        body,
-      });
-      return { status: res.status, id: msgId };
-    };
-    const sub = (extra = {}) => ({ id: "sub_T", plan_id: "plan_test_pro", status: "active", notes: { user_id: String(wid) }, ...extra });
+    const DAY = 24 * 60 * 60 * 1000;
+    const sign = (o, p, secret = KEY_SECRET) => crypto.createHmac("sha256", secret).update(`${o}|${p}`).digest("hex");
+    const verify = (o, p, s) => w.call("/api/checkout/verify", { method: "POST", body: { orderId: o, paymentId: p, signature: s ?? sign(o, p) } });
     const plan = async () => (await w.call("/api/me")).json?.user?.planId;
-    const t0 = new Date(Date.now() - 60000);
+    const until = () => {
+      const d = new DatabaseSync(DB_PATH);
+      const v = Number(d.prepare("SELECT plan_until AS u FROM users WHERE id = ?").get(wid).u);
+      d.close();
+      return v;
+    };
 
-    check("a wrongly signed message is refused (401)", (await send("subscription.activated", sub(), { secret: "some-other-secret" })).status === 401);
-    check("and changes nothing", (await plan()) === "free");
-    const act = await send("subscription.activated", sub(), { ts: t0 });
-    check("a signed 'activated' message makes the user Pro", act.status === 200 && (await plan()) === "pro");
-    check("Pro has 250 searches", (await w.call("/api/me")).json?.left === 250);
-    const cdb = new DatabaseSync(DB_PATH);
-    check("the Razorpay subscription id is kept for Cancel plan", cdb.prepare("SELECT razorpay_subscription_id AS c FROM users WHERE id = ?").get(wid).c === "sub_T");
-    cdb.close();
-    check("Cancel plan needs sign-in (401)", (await person("10.0.4.9").call("/api/billing/cancel", { method: "POST" })).status === 401);
-    check("Cancel plan says when payments aren't set up (503)", (await w.call("/api/billing/cancel", { method: "POST" })).status === 503);
+    check("checkout needs sign-in (401)", (await person("10.0.4.9").call("/api/checkout", { method: "POST", body: { plan: "starter" } })).status === 401);
+    check("checkout refuses the Free plan (400)", (await w.call("/api/checkout", { method: "POST", body: { plan: "free" } })).status === 400);
     check("checkout says when payments aren't set up (503)", (await w.call("/api/checkout", { method: "POST", body: { plan: "starter" } })).status === 503);
-    await send("subscription.activated", sub({ plan_id: "plan_test_starter" }), { id: act.id, ts: t0 });
-    check("the same message twice is ignored", (await plan()) === "pro");
-    await send("subscription.cancelled", sub(), { ts: new Date(t0.getTime() - 30000) });
-    check("an older cancel message is ignored", (await plan()) === "pro");
-    await send("subscription.cancelled", sub({ id: "sub_OTHER" }), { ts: new Date(t0.getTime() + 10000) });
-    check("another subscription's cancel is ignored", (await plan()) === "pro");
-    await send("subscription.updated", sub({ plan_id: "plan_unknown" }), { ts: new Date(t0.getTime() + 20000) });
-    check("an unknown plan is ignored", (await plan()) === "pro");
-    await send("subscription.updated", sub({ plan_id: "plan_test_starter" }), { ts: new Date(t0.getTime() + 25000) });
-    check("a plan change to Starter is applied", (await plan()) === "starter");
+    check("confirming a payment needs sign-in (401)", (await person("10.0.4.9").call("/api/checkout/verify", { method: "POST", body: {} })).status === 401);
+    check("a signature made with another secret is refused (400)", (await verify("order_W1", "pay_1", sign("order_W1", "pay_1", "some-other-secret"))).status === 400);
+    check("a signature for a different payment is refused (400)", (await verify("order_W1", "pay_1", sign("order_W1", "pay_2"))).status === 400);
+    check("and nothing changes", (await plan()) === "free");
+    check("another account's order can't be used (404)", (await verify("order_X", "pay_X")).status === 404);
+    check("a correctly signed payment makes the user Pro", (await verify("order_W1", "pay_1")).status === 200 && (await plan()) === "pro");
+    check("Pro has 250 searches", (await w.call("/api/me")).json?.left === 250);
+    const u1 = until();
+    check("for 30 days", Math.abs(u1 - (Date.now() + 30 * DAY)) < 60000);
+    check("the same payment sent twice counts once", (await verify("order_W1", "pay_1")).status === 200 && until() === u1);
+    await verify("order_W3", "pay_3");
+    check("paying for Pro again adds 30 days to the time left", until() === u1 + 30 * DAY);
+    await verify("order_W2", "pay_2");
+    check("paying for Starter switches the plan, 30 days from now", (await plan()) === "starter" && Math.abs(until() - (Date.now() + 30 * DAY)) < 60000);
+    const edb = new DatabaseSync(DB_PATH);
+    edb.prepare("UPDATE users SET plan_until = ? WHERE id = ?").run(Date.now() - 1000, wid);
+    edb.close();
+    check("an ended plan counts as Free", (await plan()) === "free");
+    check("and paid features are locked again (402)", (await w.call("/api/leads")).status === 402);
+    const rdb = new DatabaseSync(DB_PATH);
+    rdb.prepare("UPDATE users SET plan_until = ? WHERE id = ?").run(Date.now() + 10 * DAY, wid);
+    rdb.close();
 
     console.log("\naccount deletion");
     check("a wrong password is refused", (await w.call("/api/account/delete", { method: "POST", body: { password: "nope nope nope" } })).status === 401);
-    const blocked = await w.call("/api/account/delete", { method: "POST", body: { password: GOOD } });
-    check("a paid plan must be cancelled first (409)", blocked.status === 409);
     await w.call("/api/leads", { method: "POST", body: { lead: { url: "https://example.com/w-saved", name: "Pat", post: "A saved post that must go with the account.", score: 7 } } });
     const wdb = new DatabaseSync(DB_PATH);
     check("the paid account saved a lead", wdb.prepare("SELECT COUNT(*) AS c FROM saved_leads WHERE user_id = ?").get(wid).c === 1);
     wdb.close();
-
-    await send("subscription.cancelled", sub(), { ts: new Date(t0.getTime() + 40000) });
-    check("a newer cancel puts the user back on Free", (await plan()) === "free");
-    check("deleting needs the right password", (await w.call("/api/account/delete", { method: "POST", body: { password: "nope nope nope" } })).status === 401);
     const del = await w.call("/api/account/delete", { method: "POST", body: { password: GOOD } });
-    check("a free account can be deleted", del.status === 200);
+    check("a paid account can be deleted (nothing renews)", del.status === 200);
     check("they are signed out", (await w.call("/api/me")).json?.user === null);
     check("they can no longer sign in", (await person("10.0.4.2").call("/api/auth/login", { method: "POST", body: { email: wEmail, password: GOOD } })).status === 401);
     const db2 = new DatabaseSync(DB_PATH);
     check("their data is gone from the database", db2.prepare("SELECT COUNT(*) AS c FROM users WHERE email = ?").get(wEmail).c === 0);
     check("their saved leads are gone too", db2.prepare("SELECT COUNT(*) AS c FROM saved_leads WHERE user_id = ?").get(wid).c === 0);
+    check("and their payment records", db2.prepare("SELECT COUNT(*) AS c FROM payments WHERE user_id = ?").get(wid).c === 0);
     db2.close();
   }
 

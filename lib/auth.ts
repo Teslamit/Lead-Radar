@@ -45,13 +45,17 @@ export async function getUser(): Promise<User | null> {
   if (!token) return null;
   const row = await db
     .prepare(
-      `SELECT u.id, u.email, u.plan, u.razorpay_subscription_id, u.plan_event_at, u.email_verified, u.reminder_emails
+      `SELECT u.id, u.email, u.plan, u.plan_until, u.email_verified, u.reminder_emails
        FROM sessions s JOIN users u ON u.id = s.user_id
        WHERE s.token_hash = ? AND s.expires_at > ?`
     )
     .get(sha256(token), Date.now());
   if (!row) return null;
-  return confirmationRequired() ? (row as User) : { ...(row as User), email_verified: 1 };
+  const user = { ...(row as User) };
+  // A paid plan ends at plan_until (payments don't renew by themselves). No date = no end.
+  if (user.plan !== "free" && user.plan_until && user.plan_until <= Date.now()) user.plan = "free";
+  if (!confirmationRequired()) user.email_verified = 1;
+  return user;
 }
 
 export function validCredentials(email: unknown, password: unknown): { email: string; password: string } | null {

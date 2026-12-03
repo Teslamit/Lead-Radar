@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { sendReminderEmail } from "@/lib/email";
-import { plans } from "@/lib/plans";
+import { isPaid, plans } from "@/lib/plans";
 import { confirmationRequired } from "@/lib/verification";
 
 // Daily follow-up reminder emails, run by Vercel Cron (vercel.json). Vercel sends
@@ -19,7 +19,7 @@ export async function GET(req: Request) {
   if (!base) return NextResponse.json({ error: "APP_URL is not set." }, { status: 500 });
 
   const now = Date.now();
-  const paid = plans.filter((p) => p.planEnv).map((p) => p.id);
+  const paid = plans.filter((p) => isPaid(p.id)).map((p) => p.id);
   const rows = (await db
     .prepare(
       `SELECT u.id AS user_id, u.email, l.id, l.name
@@ -27,10 +27,11 @@ export async function GET(req: Request) {
        WHERE l.status = 'contacted' AND l.follow_up_at IS NOT NULL AND l.follow_up_at <= ?
          AND (l.reminded_at IS NULL OR l.reminded_at < l.follow_up_at)
          AND u.reminder_emails = 1 ${confirmationRequired() ? "AND u.email_verified = 1" : ""} AND u.plan IN (${paid.map(() => "?").join(", ")})
+         AND (u.plan_until IS NULL OR u.plan_until > ?)
        ORDER BY u.id, l.follow_up_at
        LIMIT 2000`
     )
-    .all(now, ...paid)) as { user_id: number; email: string; id: number; name: string }[];
+    .all(now, ...paid, now)) as { user_id: number; email: string; id: number; name: string }[];
 
   const byUser = new Map<number, { email: string; ids: number[]; names: string[] }>();
   for (const r of rows) {

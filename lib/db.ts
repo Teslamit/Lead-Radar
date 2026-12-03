@@ -28,8 +28,7 @@ CREATE TABLE IF NOT EXISTS users (
       email TEXT UNIQUE NOT NULL,
       password_hash TEXT NOT NULL,
       plan TEXT NOT NULL DEFAULT 'free',
-      razorpay_subscription_id TEXT,
-      plan_event_at TEXT NOT NULL DEFAULT '',
+      plan_until INTEGER,
       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
 CREATE TABLE IF NOT EXISTS sessions (
@@ -48,6 +47,16 @@ CREATE TABLE IF NOT EXISTS webhook_events (
       type TEXT NOT NULL,
       received_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
+CREATE TABLE IF NOT EXISTS payments (
+      order_id TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      plan TEXT NOT NULL,
+      amount INTEGER NOT NULL,
+      created_at INTEGER NOT NULL,
+      payment_id TEXT,
+      paid_at INTEGER
+    );
+CREATE INDEX IF NOT EXISTS payments_user ON payments (user_id);
 CREATE TABLE IF NOT EXISTS signup_attempts (
     id INTEGER PRIMARY KEY,
     ip TEXT NOT NULL,
@@ -136,12 +145,13 @@ const ADDED_COLUMNS = [
   "ALTER TABLE saved_leads ADD COLUMN follow_up_at INTEGER",
   "ALTER TABLE saved_leads ADD COLUMN reminded_at INTEGER",
   "ALTER TABLE users ADD COLUMN reminder_emails INTEGER NOT NULL DEFAULT 1",
-  // the Razorpay subscription (payments moved from Dodo to Razorpay on 2026-12-03)
-  "ALTER TABLE users ADD COLUMN razorpay_subscription_id TEXT",
+  // when a paid plan ends (ms). Razorpay one-off payments of 30 days replaced subscriptions on 2026-12-04;
+  // older databases keep unused dodo_* / razorpay_subscription_id / plan_event_at columns.
+  "ALTER TABLE users ADD COLUMN plan_until INTEGER",
 ];
 
 // Raise this when SCHEMA or ADDED_COLUMNS change, so every database runs the setup again once.
-const SCHEMA_VERSION = 4;
+const SCHEMA_VERSION = 5;
 
 async function migrate() {
   const c = client();
@@ -241,8 +251,7 @@ export type User = {
   id: number;
   email: string;
   plan: string;
-  razorpay_subscription_id: string | null;
-  plan_event_at: string;
+  plan_until: number | null; // a paid plan counts as Free after this (getUser does that)
   email_verified: number;
   reminder_emails: number;
 };

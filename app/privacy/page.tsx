@@ -9,13 +9,14 @@ export const metadata: Metadata = {
 
 export default function Privacy() {
   return (
-    <LegalPage title="Privacy" updated="3 November 2026">
+    <LegalPage title="Privacy" updated="4 December 2026">
       <p>This page explains, in plain words, what Lead Radar keeps about you and who else touches your information.</p>
 
       <h2>What we keep</h2>
       <ul>
         <li>Your <b>email address</b> and your <b>password in scrambled form</b>. We can't read your password.</li>
-        <li>Your <b>plan</b> and <b>how many searches you've used</b>.</li>
+        <li>Your <b>plan</b>, the date a paid plan ends, and <b>how many searches you've used</b>.</li>
+        <li>For each <b>payment</b>: Razorpay's order and payment ids, the plan, the amount and the date. Not your card or bank details.</li>
         <li>A <b>sign-in cookie</b> that keeps you signed in for up to 30 days.</li>
         <li>After a <b>failed sign-in</b>, the email that was tried and the IP address, for 15 minutes. This slows down password guessing.</li>
         <li>When you run a <b>free sample</b>: how many samples you've used this month, and your IP address for up to 24 hours (to stop one person running up the cost).</li>

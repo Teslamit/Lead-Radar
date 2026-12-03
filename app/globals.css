@@ -186,6 +186,8 @@ main > section, main > .reveal > section { padding: 72px 0 0; }
 .plan.featured { border-color: transparent; background: linear-gradient(var(--surface), var(--surface)) padding-box, var(--grad) border-box; border: 1px solid transparent; box-shadow: 0 20px 50px -20px rgba(255, 47, 185, 0.45); }
 .price { font-size: 2.4rem; font-weight: 800; margin: 10px 0 8px; letter-spacing: -0.03em; }
 .price span { font-size: 1rem; font-weight: 400; color: var(--muted); }
+.price-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.price-tag { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #052e1c; background: var(--ok); border-radius: 999px; padding: 4px 10px; box-shadow: 0 0 18px -4px rgba(52, 211, 153, 0.6); }
 .plan .note { color: var(--muted); }
 
 /* ---------- FAQ ---------- */
@@ -442,7 +444,6 @@ form > button + .note { margin-top: 12px; }
 
 /* ---------- Pricing extras ---------- */
 .plan h3 { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.plan-tag { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #fff; background: var(--grad); border-radius: 999px; padding: 3px 9px; }
 .plan.picked { outline: 2px solid var(--accent); outline-offset: 3px; }
 .current-plan { color: var(--ok) !important; font-weight: 600; }
 .picked-note { max-width: 560px; margin: 16px auto 0; }

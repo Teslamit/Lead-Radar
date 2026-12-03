@@ -21,8 +21,11 @@ export default async function Dashboard() {
   const user = await getUser();
   if (!user) redirect("/login");
   const paid = isPaid(user.plan);
-  // Pays through a Razorpay subscription, so the plan can be cancelled from here.
-  const hasBilling = paid && !!user.razorpay_subscription_id;
+  // When the paid plan ends, written out here on the server (one fixed format, India time).
+  const paidUntil =
+    paid && user.plan_until
+      ? new Date(user.plan_until).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" })
+      : "";
 
   if (!paid) {
     const [samples, kept] = await Promise.all([sampleUsageFor(user), countSaved(user.id)]);
@@ -43,8 +46,8 @@ export default async function Dashboard() {
           </header>
           <TrySample samplesLeft={samples.left} samplesPerMonth={samples.plan.sampleTries} />
           <LockedFeatures keptSaved={kept} />
-          <Pricing signedIn currentPlan={user.plan} hasBilling={hasBilling} />
-          <AccountBox email={user.email} paid={false} reminderEmails={!!user.reminder_emails} hasBilling={hasBilling} />
+          <Pricing signedIn currentPlan={user.plan} />
+          <AccountBox email={user.email} paid={false} reminderEmails={!!user.reminder_emails} />
         </main>
         <Footer />
       </>
@@ -80,8 +83,8 @@ export default async function Dashboard() {
           />
         </div>
         <SavedLeads initial={saved} />
-        <Pricing signedIn currentPlan={plan.id} hasBilling={hasBilling} />
-        <AccountBox email={user.email} paid reminderEmails={!!user.reminder_emails} hasBilling={hasBilling} />
+        <Pricing signedIn currentPlan={plan.id} paidUntil={paidUntil} />
+        <AccountBox email={user.email} paid reminderEmails={!!user.reminder_emails} planName={plan.name} paidUntil={paidUntil} />
       </main>
       <Footer />
     </>
