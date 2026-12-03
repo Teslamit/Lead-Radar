@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 
-// Sits at the top of a lead form. The person types their website; the three boxes of the form
-// (product, audience, keywords) are filled in for them to check and edit. The address field has no
+// Sits at the top of a lead form. The person types their website; the boxes of the form
+// (product, audience, keywords, Reddit communities) are filled in for them to check and edit. The address field has no
 // name, so it is never sent with the form itself.
 export default function SiteFill() {
   const [url, setUrl] = useState("");
@@ -25,9 +25,9 @@ export default function SiteFill() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Something went wrong.");
       const form = button.closest("form");
-      for (const name of ["product", "audience", "keywords"] as const) {
+      for (const name of ["product", "audience", "keywords", "communities"] as const) {
         const box = form?.elements.namedItem(name) as HTMLInputElement | HTMLTextAreaElement | null;
-        if (box) box.value = data[name];
+        if (box) box.value = data[name] ?? "";
       }
       setDone(true);
     } catch (err) {
@@ -64,8 +64,8 @@ export default function SiteFill() {
       {error && <p className="error">{error}</p>}
       <p className="note">
         {done
-          ? "Filled in. Check the three boxes and change anything that's off."
-          : "We read that one public page and an AI drafts the three boxes. You can edit them before you search."}
+          ? "Filled in, including Reddit communities to read. Check the boxes and change anything that's off."
+          : "We read that one public page and an AI drafts the boxes, including Reddit communities. You can edit them before you search."}
       </p>
     </div>
   );

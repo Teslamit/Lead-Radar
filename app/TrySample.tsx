@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { pollJob, rememberJob, savedJob, type JobStage } from "./pollJob";
+import CommunitiesField from "./CommunitiesField";
 import KeywordHint from "./KeywordHint";
 import LeadCard from "./LeadCard";
 import SearchProgress from "./SearchProgress";
@@ -14,6 +15,7 @@ const EXAMPLE = {
   product: "I automate invoicing for freelancers",
   audience: "Freelance designers and consultants",
   keywords: "invoicing, late payments, freelancer",
+  communities: "freelance",
 };
 
 // Invented people and posts, shown only as illustrations of what a strong match looks like.
@@ -237,6 +239,7 @@ export default function TrySample({ samplesLeft, samplesPerMonth }: { samplesLef
             <input name="keywords" required defaultValue={own ? "" : EXAMPLE.keywords} placeholder={own ? "e.g. " + EXAMPLE.keywords : undefined} />
           </label>
           <KeywordHint />
+          <CommunitiesField defaultValue={own ? "" : EXAMPLE.communities} placeholder={own ? "e.g. " + EXAMPLE.communities : undefined} />
           <div className="btn-row">
             <button type="submit" disabled={loading || left === 0}>
               {loading ? (
@@ -269,7 +272,7 @@ export default function TrySample({ samplesLeft, samplesPerMonth }: { samplesLef
             {result.sample && <p className="note">Sample data: this lead is fake because live search isn't connected.</p>}
             {lead && lead.score < 5 && (
               <p className="hint">
-                Heads up: this is the best match we found, and it's a weak one ({lead.score}/10). LinkedIn search mostly returns advice and ads, so strong matches are rare. A full search checks up to 50 posts and shows your 10 best.
+                Heads up: this is the best match we found, and it's a weak one ({lead.score}/10). Most LinkedIn posts are advice and ads, so strong matches are rare. Naming Reddit communities where your buyers ask for help can find more. A full search checks up to 50 posts and shows your 10 best.
               </p>
             )}
             {lead ? <LeadCard lead={lead} draft={draft} onDraft={setDraft} /> : <p>No matching posts this time. Try different keywords.</p>}

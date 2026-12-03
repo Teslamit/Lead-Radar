@@ -13,16 +13,16 @@ export default function Terms() {
       <p>By creating an account or using Lead Radar, you agree to these terms.</p>
 
       <h2>What Lead Radar is</h2>
-      <p>Lead Radar finds recent public LinkedIn posts, rates how likely each author is to have a problem you solve, and drafts a short note. It never sends messages. You decide whether to use a note, and you send it yourself.</p>
+      <p>Lead Radar finds recent public LinkedIn and Reddit posts, rates how likely each author is to have a problem you solve, and drafts a short note. It never sends messages. You decide whether to use a note, and you send it yourself.</p>
 
       <h2>Your account</h2>
       <p>Keep your password private. You're responsible for what happens under your account. Don't try to get around search limits or sign-in protections.</p>
 
       <h2>How you use the leads and notes</h2>
       <ul>
-        <li>You're responsible for how you contact people, including following LinkedIn's rules and the laws about unsolicited messages where you and they live.</li>
+        <li>You're responsible for how you contact people, including following LinkedIn's and Reddit's rules (and each community's own rules) and the laws about unsolicited messages where you and they live.</li>
         <li>Be honest in your notes. Don't pretend to know things about someone that you don't.</li>
-        <li>Lead Radar is an independent tool. It isn't affiliated with, or endorsed by, LinkedIn.</li>
+        <li>Lead Radar is an independent tool. It isn't affiliated with, or endorsed by, LinkedIn or Reddit.</li>
       </ul>
 
       <h2>No promises about results</h2>

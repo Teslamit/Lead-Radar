@@ -416,6 +416,10 @@ form > button + .note { margin-top: 12px; }
 .welcome ol { margin: 0; padding-left: 20px; color: #d6d6e0; line-height: 1.7; }
 .welcome-close { position: absolute; top: 10px; right: 10px; width: 30px; height: 30px; padding: 0; border-radius: 50%; background: transparent; color: var(--muted); box-shadow: none; font-size: 1.3rem; }
 .welcome-close:hover:not(:disabled) { color: var(--text); box-shadow: none; transform: none; background: rgba(255, 255, 255, 0.06); }
+.field-help { display: block; margin-top: 6px; font-weight: 400; font-size: 0.85rem; line-height: 1.5; }
+.source-tag { display: inline-block; margin-right: 6px; padding: 1px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 600; vertical-align: 1px; border: 1px solid var(--border-2); color: var(--muted); }
+.source-tag.reddit { color: #ff8a5c; border-color: rgba(255, 112, 60, 0.45); }
+.source-tag.linkedin { color: #7fb4ff; border-color: rgba(90, 150, 255, 0.45); }
 .field-num { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; font-size: 0.72rem; background: var(--accent-soft); color: var(--accent-text); margin-right: 6px; }
 .search-form .full { margin-top: 6px; }
 .results { margin-top: 32px; scroll-margin-top: 90px; }

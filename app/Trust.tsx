@@ -7,7 +7,7 @@ const points = [
   },
   {
     title: "Your account, not ours",
-    text: "You never log in to Lead Radar with your LinkedIn details. Anything you send comes from your own profile, with your own history, so people can see who is writing.",
+    text: "You never log in to Lead Radar with your LinkedIn or Reddit details. Anything you send comes from your own profile, with your own history, so people can see who is writing.",
   },
   {
     title: "Honest about who's writing",

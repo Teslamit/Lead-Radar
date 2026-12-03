@@ -17,7 +17,7 @@ export const MAX_SAVED = 200; // per account: keeps what we store about other pe
 export type SavedLead = {
   id: number;
   url: string;
-  profileUrl: string; // the author's LinkedIn profile, or "" when we don't have it
+  profileUrl: string; // the author's LinkedIn or Reddit profile, or "" when we don't have it
   name: string;
   headline: string;
   post: string;
@@ -57,7 +57,7 @@ export const isDue = (l: Pick<SavedLead, "status" | "followUpAt">, now = Date.no
 
 // A short second note. Like the first draft it quotes only the person's own post.
 export function followUpDraft(l: Pick<SavedLead, "name" | "post">): string {
-  const first = l.name.split(" ")[0] || "there";
+  const first = (l.name.startsWith("u/") ? l.name.slice(2) : l.name.split(" ")[0]) || "there";
   const sentence = l.post.split(/(?<=[.!?])\s/)[0].trim();
   const quote = sentence.length > 90 ? sentence.slice(0, 87) + "..." : sentence;
   return `Hi ${first}, just following up on my note about your post: "${quote}" If it's still on your plate, I'm happy to help. No worries if not.`;

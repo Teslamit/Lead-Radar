@@ -1,8 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import type { LeadWithDraft } from "@/lib/types";
+import { sourceOf, type LeadSource, type LeadWithDraft } from "@/lib/types";
 import { copyText, ScoreBadge } from "./ui";
+
+// "LinkedIn" or "Reddit", in front of the headline, so mixed results are easy to tell apart.
+export function SourceTag({ url, source }: { url: string; source?: LeadSource }) {
+  const s = sourceOf({ url, source });
+  return <span className={`source-tag ${s}`}>{s === "reddit" ? "Reddit" : "LinkedIn"}</span>;
+}
 
 // One result: who wrote it, the score and why, the post, an editable draft and the actions.
 // Used by the dashboard search and the free sample. `index` staggers the entrance animation.
@@ -38,7 +44,10 @@ export default function LeadCard({
           </span>
           <div>
             <h2>{lead.name}</h2>
-            <p className="headline">{lead.headline || (lead.postedAt ? `Posted ${lead.postedAt}` : "")}</p>
+            <p className="headline">
+              <SourceTag url={lead.url} source={lead.source} />
+              {lead.headline || (lead.postedAt ? `Posted ${lead.postedAt}` : "")}
+            </p>
           </div>
         </div>
         <ScoreBadge score={lead.score} />

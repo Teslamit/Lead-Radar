@@ -3,7 +3,7 @@ const icon = { fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLin
 const steps = [
   {
     title: "Describe what you sell",
-    text: "Type what your product does, who it's for and three keywords. That's all. You never connect or share your LinkedIn account.",
+    text: "Type what your product does, who it's for, three keywords and, if you like, up to 3 Reddit communities. Or fill it all from your website. You never connect or share your LinkedIn or Reddit account.",
     svg: (
       <svg {...icon} aria-hidden="true">
         <path d="M12 20h9" />
@@ -13,7 +13,7 @@ const steps = [
   },
   {
     title: "Find people who need it",
-    text: "Lead Radar searches recent LinkedIn posts and drops job ads. An AI then rates each post from 1 to 10 on whether the author really has a problem you solve, with a one-line reason.",
+    text: "Lead Radar searches recent LinkedIn posts, reads the newest posts in your Reddit communities, and drops job ads. An AI then rates each post from 1 to 10 on whether the author really has a problem you solve, with a one-line reason.",
     svg: (
       <svg {...icon} aria-hidden="true">
         <circle cx="12" cy="12" r="9" />

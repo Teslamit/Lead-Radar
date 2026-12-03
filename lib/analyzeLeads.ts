@@ -1,5 +1,5 @@
 import { JobError } from "./jobError";
-import type { Lead, SearchInput } from "./types";
+import { sourceOf, type Lead, type SearchInput } from "./types";
 
 // Tested 2026-10 on 20 real posts: the 3.5 and "latest" lite models were the strictest and
 // the most accurate; gemini-3.1-flash-lite rated company pitches and unrelated stories as leads.
@@ -23,11 +23,12 @@ export async function analyzeLeads(leads: Lead[], input: SearchInput, mainModel:
 
   const items = leads.map((l, id) => ({
     id,
-    headline: l.headline,
+    where: sourceOf(l) === "reddit" ? `Reddit ${l.headline}` : "LinkedIn",
+    headline: sourceOf(l) === "reddit" ? "" : l.headline,
     post: l.post.slice(0, MAX_POST_CHARS),
   }));
 
-  const prompt = `You rate LinkedIn posts as sales leads.
+  const prompt = `You rate social media posts (from LinkedIn, and from Reddit communities) as sales leads.
 
 The user sells: ${input.product}
 It is for: ${input.audience}
@@ -46,6 +47,7 @@ Score 1-3 when the post:
 - describes a problem the author used to have and has since solved (a before-and-after story or testimonial): the problem must be current;
 - mentions the topic only in passing, or is a job ad, announcement or news.
 Someone explaining the solution is not someone who has the problem, even when the topic matches exactly.
+On Reddit, a member asking the community for help with their own current situation counts as first person; a post that only starts a discussion, shares a win, or asks others about their experience does not.
 
 Give "reason" = one short sentence (under 140 characters). For a score of 7 or more, include a short exact phrase from the post, in quotes, as evidence.
 

@@ -38,3 +38,23 @@ export const fakeLeads: Lead[] = [
     postedAt: "2026-10-22",
   },
 ];
+
+// FAKE Reddit posts, added when the search names Reddit communities. Invented, no profile links.
+export const fakeRedditLeads: Lead[] = [
+  {
+    name: "u/inkandinvoices",
+    headline: "r/freelance",
+    post: "Client is now 45 days late on a $1,800 invoice and stopped answering emails. I'm a solo illustrator and this is half my month. How do you all handle chasing payments without burning the relationship?",
+    url: "https://example.com/fake-post/r1",
+    postedAt: "2026-10-27",
+    source: "reddit",
+  },
+  {
+    name: "u/quietconsultant",
+    headline: "r/consulting",
+    post: "Every month I lose a full day building invoices by hand from my time sheets. Is there something simple that does this for a one-person consultancy?",
+    url: "https://example.com/fake-post/r2",
+    postedAt: "2026-10-25",
+    source: "reddit",
+  },
+];

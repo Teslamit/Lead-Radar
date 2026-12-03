@@ -5,6 +5,7 @@ import { clientIp } from "@/lib/loginLimit";
 import { runSearch } from "@/lib/runSearch";
 import { startJob } from "@/lib/jobs";
 import { reserveSample, sampleUsageFor } from "@/lib/usage";
+import { cleanCommunities } from "@/lib/types";
 
 // The free sample, for signed-in accounts with a confirmed email (visitors create a free account
 // first). Each plan has a monthly sample allowance (Free 2, Starter 5, Pro 10, see lib/plans.ts).
@@ -75,7 +76,7 @@ export async function POST(req: Request) {
   }
   await db.prepare("INSERT INTO sample_attempts (ip, at) VALUES (?, ?)").run(ip, now);
 
-  const input = { product, audience, keywords };
+  const input = { product, audience, keywords, communities: cleanCommunities(body?.communities) };
   const jobId = await startJob("sample", user.id, { type: "sample", userId: user.id }, async (setStage) => {
     const result = await runSearch(input, setStage);
     const triesLeft = (await sampleUsageFor(user)).left;

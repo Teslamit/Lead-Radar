@@ -291,6 +291,16 @@ async function run() {
     check("one search was used (49 left)", job?.result?.left === 49);
     const scores = job?.result?.leads?.map((l) => l.score) ?? [];
     check("leads are sorted best first", scores.every((s, i) => i === 0 || scores[i - 1] >= s));
+    check("a search without Reddit communities has only LinkedIn leads", (job?.result?.leads ?? []).every((l) => l.source !== "reddit"));
+
+    // Reddit communities: names are tidied ("r/x", full links), bad ones dropped, at most 3 kept
+    const rj = await search(a, { communities: "r/freelance, https://www.reddit.com/r/consulting/, not a name!!, x" });
+    const rjob = rj.json?.jobId && (await waitForJob(a, rj.json.jobId));
+    const rleads = rjob?.result?.leads ?? [];
+    const reddit = rleads.filter((l) => l.source === "reddit");
+    check("naming Reddit communities adds Reddit leads (5 + 2 fake)", rjob?.status === "done" && rleads.length === 7 && reddit.length === 2, JSON.stringify(rjob)?.slice(0, 160));
+    check("a Reddit draft greets the username and names the community", reddit.some((l) => l.draft.startsWith('Hi inkandinvoices, I saw your post in r/freelance: "')), reddit[0]?.draft);
+    check("a LinkedIn draft does not name a community", rleads.filter((l) => l.source !== "reddit").every((l) => !l.draft.includes(" in r/")));
 
     const b = person("10.0.0.4");
     await b.call("/api/auth/signup", { method: "POST", body: { email: "b@example.com", password: GOOD } });
@@ -394,6 +404,15 @@ async function run() {
     check("a profile link on another site is dropped", profileOf(7) === "");
     check("a LinkedIn company page is not a profile link", profileOf(8) === "");
     for (const n of [5, 6, 7, 8]) await a.call(`/api/leads/${withProfiles.find((l) => l.url.endsWith("/" + n)).id}`, { method: "DELETE" });
+
+    // Reddit profile links: reddit.com/user/name or /u/name, tidied; a subreddit link is not a profile
+    await save(a, lead(9, { profileUrl: "https://old.reddit.com/u/Pat_Example/?utm=x" }));
+    await save(a, lead(10, { profileUrl: "https://www.reddit.com/r/freelance/" }));
+    const rp = (await a.call("/api/leads")).json.leads;
+    const rpOf = (n) => rp.find((l) => l.url.endsWith("/" + n))?.profileUrl;
+    check("a Reddit profile link is kept, tidied", rpOf(9) === "https://www.reddit.com/user/Pat_Example/", String(rpOf(9)));
+    check("a subreddit link is not a profile link", rpOf(10) === "");
+    for (const n of [9, 10]) await a.call(`/api/leads/${rp.find((l) => l.url.endsWith("/" + n)).id}`, { method: "DELETE" });
 
     const id1 = all.json.leads.find((l) => l.url.endsWith("/1")).id;
     const p1 = await a.call(`/api/leads/${id1}`, { method: "PATCH", body: { status: "contacted", note: "Sent a note Tuesday", list: "Warm leads", draft: "Edited draft" } });

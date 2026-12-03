@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { toCsv } from "@/lib/toCsv";
+import CommunitiesField from "./CommunitiesField";
 import KeywordHint from "./KeywordHint";
 import LeadCard from "./LeadCard";
 import SiteFill from "./SiteFill";
@@ -135,7 +136,7 @@ export default function SearchForm({ initialMe }: { initialMe: Me }) {
   async function search(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const values = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
-    rememberInputs({ product: values.product ?? "", audience: values.audience ?? "", keywords: values.keywords ?? "" });
+    rememberInputs({ product: values.product ?? "", audience: values.audience ?? "", keywords: values.keywords ?? "", communities: values.communities ?? "" });
     dismissWelcome();
     setLoading(true);
     setError("");
@@ -265,10 +266,10 @@ export default function SearchForm({ initialMe }: { initialMe: Me }) {
               <b>Describe what you sell</b>, or fill it from your website.
             </li>
             <li>
-              <b>Wait 1 to 3 minutes</b> while we read and score recent LinkedIn posts.
+              <b>Wait 1 to 3 minutes</b> while we read and score recent LinkedIn posts, plus the newest posts in the Reddit communities you name.
             </li>
             <li>
-              <b>Edit a draft, copy it</b> and send it yourself on LinkedIn. Save the leads you contact.
+              <b>Edit a draft, copy it</b> and send it yourself on LinkedIn or Reddit. Save the leads you contact.
             </li>
           </ol>
         </div>
@@ -290,6 +291,7 @@ export default function SearchForm({ initialMe }: { initialMe: Me }) {
           <input name="keywords" required defaultValue={prefill?.keywords} placeholder="e.g. invoicing, late payments, freelancer" />
         </label>
         <KeywordHint />
+        <CommunitiesField defaultValue={prefill?.communities} />
         <label className="check">
           <input
             type="checkbox"
@@ -327,7 +329,7 @@ export default function SearchForm({ initialMe }: { initialMe: Me }) {
             <div>
               <h2 className="results-title">{leads.length ? `Your ${leads.length} best leads` : "No matches this time"}</h2>
               <p className="note">
-                {sample ? "Sample data: these 5 leads are fake." : `From ${total} recent posts, best first.`}{" "}
+                {sample ? `Sample data: these ${total} leads are fake.` : `From ${total} recent posts, best first.`}{" "}
                 <a href="/how-scoring-works">How scores work</a>
               </p>
             </div>

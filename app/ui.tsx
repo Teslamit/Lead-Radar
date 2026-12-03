@@ -50,7 +50,7 @@ export function Toaster() {
 export async function copyText(text: string) {
   try {
     await navigator.clipboard.writeText(text);
-    return toast("Draft copied. Paste it into LinkedIn.");
+    return toast("Draft copied. Paste it into your message or reply.");
   } catch {
     // Older browsers, or pages where the clipboard is blocked: copy through a hidden text box.
     const box = document.createElement("textarea");
@@ -61,14 +61,14 @@ export async function copyText(text: string) {
     box.select();
     const ok = document.execCommand("copy");
     box.remove();
-    toast(ok ? "Draft copied. Paste it into LinkedIn." : "Couldn't copy. Select the text and copy it yourself.", ok ? "ok" : "error");
+    toast(ok ? "Draft copied. Paste it into your message or reply." : "Couldn't copy. Select the text and copy it yourself.", ok ? "ok" : "error");
   }
 }
 
 // What the person last typed into a lead form, so the sample's answers carry over to their
 // first real search after signing up. Kept in this browser only.
 const INPUTS_KEY = "lr_inputs";
-export type Inputs = { product: string; audience: string; keywords: string };
+export type Inputs = { product: string; audience: string; keywords: string; communities?: string };
 export function rememberInputs(v: Inputs) {
   try {
     localStorage.setItem(INPUTS_KEY, JSON.stringify(v));

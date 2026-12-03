@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { savedToCsv } from "@/lib/toCsv";
 import { followUpDraft, FOLLOW_UP_DAYS, isDue, STATUSES, STATUS_LABEL, type SavedLead, type SavedSummary, type Status } from "@/lib/savedLeads";
+import { SourceTag } from "./LeadCard";
 import { copyText, ScoreBadge, toast } from "./ui";
 
 const NEW_LIST = "__new__";
@@ -202,7 +203,10 @@ export default function SavedLeads({ initial }: { initial: SavedSummary }) {
               <div className="card-top">
                 <div>
                   <h2>{l.name}</h2>
-                  <p className="headline">{l.headline || (l.postedAt ? `Posted ${l.postedAt}` : "")}</p>
+                  <p className="headline">
+                    <SourceTag url={l.url} />
+                    {l.headline || (l.postedAt ? `Posted ${l.postedAt}` : "")}
+                  </p>
                   {l.reason && <p className="reason">{l.reason}</p>}
                 </div>
                 <ScoreBadge score={l.score} />

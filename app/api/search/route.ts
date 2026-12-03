@@ -4,7 +4,7 @@ import { runSearch } from "@/lib/runSearch";
 import { startJob } from "@/lib/jobs";
 import { isPaid, UPGRADE_ERROR } from "@/lib/plans";
 import { reserveSearch, usageFor } from "@/lib/usage";
-import type { SearchInput } from "@/lib/types";
+import { cleanCommunities, type SearchInput } from "@/lib/types";
 
 const SHOW_TOP = 10;
 
@@ -49,7 +49,8 @@ export async function POST(req: Request) {
     );
   }
 
-  const input: SearchInput = { product, audience, keywords };
+  // optional: Reddit communities whose newest posts are read too (invalid names are dropped)
+  const input: SearchInput = { product, audience, keywords, communities: cleanCommunities(body?.communities) };
   // The search can take minutes, so it runs as a background job and the page checks on it.
   const jobId = await startJob("search", user.id, { type: "search", userId: user.id }, async (setStage) => {
     const result = await runSearch(input, setStage);

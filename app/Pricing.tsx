@@ -90,7 +90,7 @@ export default function Pricing({ signedIn = false, currentPlan, hasBilling = fa
         ))}
       </div>
       <p className="note small-print">
-        A search checks up to about 50 recent public LinkedIn posts and shows your 10 best leads. A sample shows 1 lead. Scores are
+        A search checks up to about 50 recent public LinkedIn posts (40, plus up to 24 Reddit posts, when you name Reddit communities) and shows your 10 best leads. A sample shows 1 lead. Scores are
         an AI's judgement and can be wrong: <a href="/how-scoring-works">see how scoring works</a>.
       </p>
       {error && <p className="error">{error}</p>}
