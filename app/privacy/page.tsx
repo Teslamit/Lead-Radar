@@ -28,11 +28,11 @@ export default function Privacy() {
       </ul>
 
       <h2>What we don't keep</h2>
-      <p>Your product description, audience, keywords and Reddit communities are used to run your search and are not saved on their own. The finished results (the leads and the draft notes, which can repeat your product description) are kept for up to 2 hours so a page refresh doesn't lose them, and are then deleted. We never keep a history of your searches. The one exception is a lead you press Save on: see the list above.</p>
+      <p>Your product description, audience and keywords are used to run your search and are not saved on their own. The finished results (the leads and the draft notes, which can repeat your product description) are kept for up to 2 hours so a page refresh doesn't lose them, and are then deleted. We never keep a history of your searches. The one exception is a lead you press Save on: see the list above.</p>
 
       <h2>Who else handles your information</h2>
       <ul>
-        <li><b>Apify</b> receives your keywords and the Reddit community names you enter, so it can fetch public LinkedIn and Reddit posts.</li>
+        <li><b>Apify</b> receives your keywords, so it can fetch public LinkedIn posts.</li>
         <li><b>Google (Gemini)</b> receives your product description, your audience and the text of the posts, so it can rate each post. If you use Fill from my website, it also receives the text of the public page you named, so it can draft the boxes.</li>
         <li><b>Razorpay</b> handles payment. It receives your email and your payment details. Lead Radar never sees your card or bank details.</li>
         <li><b>Resend</b> sends account emails (such as password resets) and follow-up reminder emails. A reminder email names the saved leads that are due, so those names pass through Resend.</li>

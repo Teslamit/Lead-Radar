@@ -6,7 +6,7 @@ import { Toaster } from "./ui";
 const inter = Inter({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
 
 const description =
-  "Lead Radar finds recent LinkedIn and Reddit posts from people who have a problem you solve, scores each one from 1 to 10, and drafts a short note you send yourself.";
+  "Lead Radar finds recent LinkedIn posts from people who have a problem you solve, scores each one from 1 to 10, and drafts a short note you send yourself.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.APP_URL || "http://localhost:3000"),

@@ -6,7 +6,7 @@ import type { JobStage } from "./pollJob";
 // Shows what the search is really doing (the server reports each stage) and how long it has been,
 // with a small radar, a bar that fills by stage, tips while people wait, and placeholder cards.
 const steps: { stage: JobStage; label: string }[] = [
-  { stage: "collecting", label: "Finding recent LinkedIn and Reddit posts and removing job ads" },
+  { stage: "collecting", label: "Finding recent LinkedIn posts and removing job ads" },
   { stage: "scoring", label: "Scoring each post for a real problem" },
   { stage: "drafting", label: "Writing your draft notes" },
 ];

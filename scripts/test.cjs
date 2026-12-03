@@ -291,14 +291,12 @@ async function run() {
     check("leads are sorted best first", scores.every((s, i) => i === 0 || scores[i - 1] >= s));
     check("a search without Reddit communities has only LinkedIn leads", (job?.result?.leads ?? []).every((l) => l.source !== "reddit"));
 
-    // Reddit communities: names are tidied ("r/x", full links), bad ones dropped, at most 3 kept
-    const rj = await search(a, { communities: "r/freelance, https://www.reddit.com/r/consulting/, not a name!!, x" });
+    // Reddit is switched off (REDDIT_ON in lib/types.ts): community names sent anyway are ignored.
+    // When it is switched back on, restore the Reddit checks from git history (commit 947ccf3).
+    const rj = await search(a, { communities: "r/freelance, https://www.reddit.com/r/consulting/" });
     const rjob = rj.json?.jobId && (await waitForJob(a, rj.json.jobId));
     const rleads = rjob?.result?.leads ?? [];
-    const reddit = rleads.filter((l) => l.source === "reddit");
-    check("naming Reddit communities adds Reddit leads (5 + 2 fake)", rjob?.status === "done" && rleads.length === 7 && reddit.length === 2, JSON.stringify(rjob)?.slice(0, 160));
-    check("a Reddit draft greets the username and names the community", reddit.some((l) => l.draft.startsWith('Hi inkandinvoices, I saw your post in r/freelance: "')), reddit[0]?.draft);
-    check("a LinkedIn draft does not name a community", rleads.filter((l) => l.source !== "reddit").every((l) => !l.draft.includes(" in r/")));
+    check("Reddit is off: naming communities adds no Reddit leads (5 fake LinkedIn)", rjob?.status === "done" && rleads.length === 5 && rleads.every((l) => l.source !== "reddit"), JSON.stringify(rjob)?.slice(0, 160));
 
     const b = person("10.0.0.4");
     await b.call("/api/auth/signup", { method: "POST", body: { email: "b@example.com", password: GOOD } });

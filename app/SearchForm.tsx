@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { toCsv } from "@/lib/toCsv";
+import { REDDIT_ON } from "@/lib/types";
 import CommunitiesField from "./CommunitiesField";
 import KeywordHint from "./KeywordHint";
 import LeadCard from "./LeadCard";
@@ -267,10 +268,10 @@ export default function SearchForm({ initialMe }: { initialMe: Me }) {
               <b>Describe what you sell</b>, or fill it from your website.
             </li>
             <li>
-              <b>Wait 1 to 3 minutes</b> while we read and score recent LinkedIn posts, plus the newest posts in the Reddit communities you name.
+              <b>Wait 1 to 3 minutes</b> while we read and score recent LinkedIn posts.
             </li>
             <li>
-              <b>Edit a draft, copy it</b> and send it yourself on LinkedIn or Reddit. Save the leads you contact.
+              <b>Edit a draft, copy it</b> and send it yourself on LinkedIn. Save the leads you contact.
             </li>
           </ol>
         </div>
@@ -292,7 +293,7 @@ export default function SearchForm({ initialMe }: { initialMe: Me }) {
           <input name="keywords" required defaultValue={prefill?.keywords} placeholder="e.g. invoicing, late payments, freelancer" />
         </label>
         <KeywordHint />
-        <CommunitiesField defaultValue={prefill?.communities} />
+        {REDDIT_ON && <CommunitiesField defaultValue={prefill?.communities} />}
         <label className="check">
           <input
             type="checkbox"

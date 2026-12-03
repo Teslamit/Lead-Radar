@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { REDDIT_ON } from "@/lib/types";
 
 // Sits at the top of a lead form. The person types their website; the boxes of the form
 // (product, audience, keywords, Reddit communities) are filled in for them to check and edit. The address field has no
@@ -64,8 +65,8 @@ export default function SiteFill() {
       {error && <p className="error">{error}</p>}
       <p className="note">
         {done
-          ? "Filled in, including Reddit communities to read. Check the boxes and change anything that's off."
-          : "We read that one public page and an AI drafts the boxes, including Reddit communities. You can edit them before you search."}
+          ? `Filled in${REDDIT_ON ? ", including Reddit communities to read" : ""}. Check the boxes and change anything that's off.`
+          : `We read that one public page and an AI drafts the boxes${REDDIT_ON ? ", including Reddit communities" : ""}. You can edit them before you search.`}
       </p>
     </div>
   );

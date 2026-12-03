@@ -8,7 +8,7 @@ import LeadCard from "./LeadCard";
 import SearchProgress from "./SearchProgress";
 import SiteFill from "./SiteFill";
 import { ScoreBadge } from "./ui";
-import type { LeadWithDraft } from "@/lib/types";
+import { REDDIT_ON, type LeadWithDraft } from "@/lib/types";
 
 // The form starts filled with an example, so one click shows what a result looks like.
 const EXAMPLE = {
@@ -239,7 +239,7 @@ export default function TrySample({ samplesLeft, samplesPerMonth }: { samplesLef
             <input name="keywords" required defaultValue={own ? "" : EXAMPLE.keywords} placeholder={own ? "e.g. " + EXAMPLE.keywords : undefined} />
           </label>
           <KeywordHint />
-          <CommunitiesField defaultValue={own ? "" : EXAMPLE.communities} placeholder={own ? "e.g. " + EXAMPLE.communities : undefined} />
+          {REDDIT_ON && <CommunitiesField defaultValue={own ? "" : EXAMPLE.communities} placeholder={own ? "e.g. " + EXAMPLE.communities : undefined} />}
           <div className="btn-row">
             <button type="submit" disabled={loading || left === 0}>
               {loading ? (
@@ -272,7 +272,7 @@ export default function TrySample({ samplesLeft, samplesPerMonth }: { samplesLef
             {result.sample && <p className="note">Sample data: this lead is fake because live search isn't connected.</p>}
             {lead && lead.score < 5 && (
               <p className="hint">
-                Heads up: this is the best match we found, and it's a weak one ({lead.score}/10). Most LinkedIn posts are advice and ads, so strong matches are rare. Naming Reddit communities where your buyers ask for help can find more. A full search checks up to 50 posts and shows your 10 best.
+                Heads up: this is the best match we found, and it's a weak one ({lead.score}/10). Most LinkedIn posts are advice and ads, so strong matches are rare. A full search checks up to 50 posts and shows your 10 best.
               </p>
             )}
             {lead ? <LeadCard lead={lead} draft={draft} onDraft={setDraft} /> : <p>No matching posts this time. Try different keywords.</p>}

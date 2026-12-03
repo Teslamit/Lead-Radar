@@ -59,9 +59,16 @@ export function redditProfileUrl(username: unknown): string {
   return `https://www.reddit.com/user/${name}/`;
 }
 
+// Reddit as a lead source. Switched off on 2026-12-04 at the owner's request: Reddit now refuses the
+// Apify scraper (0 posts, each run still costs money). While off, community names are dropped
+// everywhere (search, sample, Fill from my website) and the Reddit box is hidden. To switch it back
+// on, set true and restore the Reddit wording on the pages (see CLAUDE.md).
+export const REDDIT_ON = false;
+
 // "r/freelance, SmallBusiness https://www.reddit.com/r/Upwork/" -> ["freelance", "SmallBusiness", "Upwork"].
 // Only valid community names (2 to 21 letters, digits or _), no repeats, at most MAX_COMMUNITIES.
 export function cleanCommunities(raw: unknown): string[] {
+  if (!REDDIT_ON) return [];
   const out: string[] = [];
   for (const part of String(raw ?? "").split(/[\s,;]+/)) {
     const name = part.replace(/^(?:https?:\/\/)?(?:[a-z]+\.)?reddit\.com/i, "").replace(/^\/?r\//i, "").replace(/\/.*$/, "");

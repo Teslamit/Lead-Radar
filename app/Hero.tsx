@@ -41,13 +41,13 @@ export default function Hero() {
       <div className="hero-glow" aria-hidden="true" />
       <div className="hero-copy">
         <span className="pill fade-up">
-          <i /> Lead finder for LinkedIn and Reddit
+          <i /> Lead finder for LinkedIn
         </span>
         <h1 className="fade-up d1">
           Find people who <span className="grad">already need</span> what you sell
         </h1>
         <p className="tagline fade-up d2">
-          Lead Radar reads recent LinkedIn and Reddit posts, scores each one from 1 to 10 on how well it fits what you offer, and drafts a short note you
+          Lead Radar reads recent LinkedIn posts, scores each one from 1 to 10 on how well it fits what you offer, and drafts a short note you
           send yourself.
         </p>
         <div className="hero-cta fade-up d3">
@@ -59,7 +59,7 @@ export default function Hero() {
           </a>
         </div>
         <ul className="trust fade-up d4">
-          {["Never sends messages", "No LinkedIn or Reddit login", "You press send"].map((t) => (
+          {["Never sends messages", "No LinkedIn login", "You press send"].map((t) => (
             <li key={t}>
               {check} {t}
             </li>

@@ -1,23 +1,23 @@
 const faqs = [
   {
     q: "What does Lead Radar do?",
-    a: "You tell it what you sell, who it's for, three keywords and, if you like, up to 3 Reddit communities. It looks through recent LinkedIn posts and the newest posts in those communities, finds people who say they have a problem your product solves, rates each one from 1 to 10 with a short reason, and drafts a short note you can use.",
+    a: "You tell it what you sell, who it's for and three keywords. It looks through recent LinkedIn posts, finds people who say they have a problem your product solves, rates each one from 1 to 10 with a short reason, and drafts a short note you can use.",
   },
   {
     q: "Does it send messages for me?",
     a: "No, never. Lead Radar only drafts notes. You read the note, change it if you like, and decide whether to send it yourself.",
   },
   {
-    q: "Do I need to connect my LinkedIn or Reddit account?",
-    a: "No. Lead Radar never asks for your LinkedIn or Reddit login and never does anything on either site for you.",
+    q: "Do I need to connect my LinkedIn account?",
+    a: "No. Lead Radar never asks for your LinkedIn login and never does anything on LinkedIn for you.",
   },
   {
-    q: "Is this allowed by LinkedIn and Reddit?",
-    a: "Lead Radar only reads public posts, through a third-party service, and never signs in to LinkedIn or Reddit or acts on your account. Both sites' terms limit automated collection of their content, and Lead Radar isn't affiliated with or endorsed by either, so use the leads responsibly. Many Reddit communities also ban selling in replies: read a community's rules before you write. Our Terms page has more.",
+    q: "Is this allowed by LinkedIn?",
+    a: "Lead Radar only reads public posts, through a third-party service, and never signs in to LinkedIn or acts on your account. LinkedIn's terms limit automated collection of its content, and Lead Radar isn't affiliated with or endorsed by LinkedIn, so use the leads responsibly. Our Terms page has more.",
   },
   {
     q: "Where do the posts come from?",
-    a: "From recent public LinkedIn posts that match your keywords and, if you name Reddit communities, the newest public posts in those communities, fetched through a third-party service. Each card says LinkedIn or Reddit and has an Open post button so you can see the original.",
+    a: "From recent public LinkedIn posts that match your keywords, fetched through a third-party service. Each card has an Open post button so you can see the original.",
   },
   {
     q: "How is this different from a keyword alert?",
@@ -53,11 +53,11 @@ const faqs = [
   },
   {
     q: "Will I get removed or blocked for reaching out?",
-    a: "Lead Radar can't control that, because you send every message yourself. A good note is short, quotes the person's own post, and says plainly what you do. Don't send the same note to many people, and follow LinkedIn's and Reddit's rules (and each community's rules) and the laws about unsolicited messages where you live.",
+    a: "Lead Radar can't control that, because you send every message yourself. A good note is short, quotes the person's own post, and says plainly what you do. Don't send the same note to many people, and follow LinkedIn's rules and the laws about unsolicited messages where you live.",
   },
   {
     q: "What does \"Fill from my website\" do?",
-    a: "You type your website address and Lead Radar reads that one public page. An AI then drafts the boxes (what you do, who it's for, keywords and up to 3 Reddit communities where your buyers ask for help) for you to check and edit. We don't save the address or the page, and we only read public pages.",
+    a: "You type your website address and Lead Radar reads that one public page. An AI then drafts the boxes (what you do, who it's for and keywords) for you to check and edit. We don't save the address or the page, and we only read public pages.",
   },
   {
     q: "Can I save my results?",
