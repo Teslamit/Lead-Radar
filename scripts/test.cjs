@@ -1,6 +1,6 @@
 // Automated tests: npm test
 // Starts its OWN copy of the app on port 3100 with a throwaway database and no Apify, Gemini,
-// Dodo or email keys, so it costs nothing, uses the 5 fake leads, and never touches real data.
+// Razorpay or email keys, so it costs nothing, uses the 5 fake leads, and never touches real data.
 // It checks sign-up, email confirmation, search limits, the background jobs and their refunds,
 // samples, sign-in throttling, password reset, the payment webhook, account deletion and headers.
 const { spawn } = require("child_process");
@@ -9,14 +9,13 @@ const os = require("os");
 const path = require("path");
 const crypto = require("crypto");
 const { DatabaseSync } = require("node:sqlite");
-const { Webhook } = require("standardwebhooks");
 
 const root = path.join(__dirname, "..");
 const PORT = 3100;
 const BASE = `http://localhost:${PORT}`;
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "lead-radar-test-"));
 const DB_PATH = path.join(tmp, "test.db");
-const WEBHOOK_SECRET = "whsec_" + Buffer.from("lead-radar-test-secret-0123456789").toString("base64");
+const WEBHOOK_SECRET = "lead-radar-test-webhook-secret";
 
 let serverLog = "";
 let passed = 0;
@@ -192,10 +191,11 @@ async function startServer(extraEnv = {}) {
     APIFY_TOKEN: "",
     GEMINI_API_KEY: "",
     RESEND_API_KEY: "",
-    DODO_PAYMENTS_API_KEY: "",
-    DODO_PAYMENTS_WEBHOOK_KEY: WEBHOOK_SECRET,
-    DODO_PRODUCT_STARTER: "pdt_test_starter",
-    DODO_PRODUCT_PRO: "pdt_test_pro",
+    RAZORPAY_KEY_ID: "",
+    RAZORPAY_KEY_SECRET: "",
+    RAZORPAY_WEBHOOK_SECRET: WEBHOOK_SECRET,
+    RAZORPAY_PLAN_STARTER: "plan_test_starter",
+    RAZORPAY_PLAN_PRO: "plan_test_pro",
     APP_URL: BASE,
     SAMPLE_DAILY_CAP: "100",
     CONTACT_EMAIL: "help@example.com",
@@ -526,41 +526,43 @@ async function run() {
     let n = 0;
     const send = async (type, data, { ts = new Date(), id, secret = WEBHOOK_SECRET } = {}) => {
       const msgId = id ?? `msg_${++n}_${Date.now()}`;
-      const body = JSON.stringify({ type, timestamp: ts.toISOString(), data });
-      const res = await fetch(BASE + "/api/webhooks/dodo", {
+      const body = JSON.stringify({ entity: "event", event: type, contains: ["subscription"], payload: { subscription: { entity: data } }, created_at: Math.floor(ts.getTime() / 1000) });
+      const res = await fetch(BASE + "/api/webhooks/razorpay", {
         method: "POST",
         headers: {
           "content-type": "application/json",
-          "webhook-id": msgId,
-          "webhook-timestamp": String(Math.floor(ts.getTime() / 1000)),
-          "webhook-signature": new Webhook(secret).sign(msgId, ts, body),
+          "x-razorpay-event-id": msgId,
+          "x-razorpay-signature": crypto.createHmac("sha256", secret).update(body).digest("hex"),
         },
         body,
       });
       return { status: res.status, id: msgId };
     };
-    const sub = (extra = {}) => ({ subscription_id: "sub_T", product_id: "pdt_test_pro", metadata: { user_id: String(wid) }, customer: { customer_id: "cus_T", email: wEmail }, ...extra });
+    const sub = (extra = {}) => ({ id: "sub_T", plan_id: "plan_test_pro", status: "active", notes: { user_id: String(wid) }, ...extra });
     const plan = async () => (await w.call("/api/me")).json?.user?.planId;
     const t0 = new Date(Date.now() - 60000);
 
-    check("a wrongly signed message is refused (401)", (await send("subscription.active", sub(), { secret: "whsec_" + Buffer.from("some-other-secret-0123456789ab").toString("base64") })).status === 401);
+    check("a wrongly signed message is refused (401)", (await send("subscription.activated", sub(), { secret: "some-other-secret" })).status === 401);
     check("and changes nothing", (await plan()) === "free");
-    const act = await send("subscription.active", sub(), { ts: t0 });
-    check("a signed 'active' message makes the user Pro", act.status === 200 && (await plan()) === "pro");
+    const act = await send("subscription.activated", sub(), { ts: t0 });
+    check("a signed 'activated' message makes the user Pro", act.status === 200 && (await plan()) === "pro");
     check("Pro has 250 searches", (await w.call("/api/me")).json?.left === 250);
     const cdb = new DatabaseSync(DB_PATH);
-    check("the Dodo customer id is kept for Manage billing", cdb.prepare("SELECT dodo_customer_id AS c FROM users WHERE id = ?").get(wid).c === "cus_T");
+    check("the Razorpay subscription id is kept for Cancel plan", cdb.prepare("SELECT razorpay_subscription_id AS c FROM users WHERE id = ?").get(wid).c === "sub_T");
     cdb.close();
-    check("Manage billing needs sign-in (401)", (await person("10.0.4.9").call("/api/billing-portal", { method: "POST" })).status === 401);
-    check("Manage billing says when payments aren't set up (503)", (await w.call("/api/billing-portal", { method: "POST" })).status === 503);
-    await send("subscription.active", sub({ product_id: "pdt_test_starter" }), { id: act.id, ts: t0 });
+    check("Cancel plan needs sign-in (401)", (await person("10.0.4.9").call("/api/billing/cancel", { method: "POST" })).status === 401);
+    check("Cancel plan says when payments aren't set up (503)", (await w.call("/api/billing/cancel", { method: "POST" })).status === 503);
+    check("checkout says when payments aren't set up (503)", (await w.call("/api/checkout", { method: "POST", body: { plan: "starter" } })).status === 503);
+    await send("subscription.activated", sub({ plan_id: "plan_test_starter" }), { id: act.id, ts: t0 });
     check("the same message twice is ignored", (await plan()) === "pro");
     await send("subscription.cancelled", sub(), { ts: new Date(t0.getTime() - 30000) });
     check("an older cancel message is ignored", (await plan()) === "pro");
-    await send("subscription.cancelled", sub({ subscription_id: "sub_OTHER" }), { ts: new Date(t0.getTime() + 10000) });
+    await send("subscription.cancelled", sub({ id: "sub_OTHER" }), { ts: new Date(t0.getTime() + 10000) });
     check("another subscription's cancel is ignored", (await plan()) === "pro");
-    await send("subscription.plan_changed", sub({ product_id: "pdt_unknown" }), { ts: new Date(t0.getTime() + 20000) });
-    check("an unknown product is ignored", (await plan()) === "pro");
+    await send("subscription.updated", sub({ plan_id: "plan_unknown" }), { ts: new Date(t0.getTime() + 20000) });
+    check("an unknown plan is ignored", (await plan()) === "pro");
+    await send("subscription.updated", sub({ plan_id: "plan_test_starter" }), { ts: new Date(t0.getTime() + 25000) });
+    check("a plan change to Starter is applied", (await plan()) === "starter");
 
     console.log("\naccount deletion");
     check("a wrong password is refused", (await w.call("/api/account/delete", { method: "POST", body: { password: "nope nope nope" } })).status === 401);

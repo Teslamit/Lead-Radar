@@ -91,7 +91,7 @@ export default function SearchForm({ initialMe }: { initialMe: Me }) {
     }
   }
 
-  // After paying, the plan changes when Dodo's webhook arrives: check a few times.
+  // After paying, the plan changes when Razorpay's webhook arrives: check a few times.
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("checkout") !== "done") return;
     setBanner("Thanks! Your payment went through. Your new plan appears here in a few seconds.");

@@ -19,7 +19,7 @@ export async function GET(req: Request) {
   if (!base) return NextResponse.json({ error: "APP_URL is not set." }, { status: 500 });
 
   const now = Date.now();
-  const paid = plans.filter((p) => p.productEnv).map((p) => p.id);
+  const paid = plans.filter((p) => p.planEnv).map((p) => p.id);
   const rows = (await db
     .prepare(
       `SELECT u.id AS user_id, u.email, l.id, l.name

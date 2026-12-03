@@ -85,7 +85,7 @@ const faqs = [
   },
   {
     q: "Is payment safe?",
-    a: "Payments are handled by Dodo Payments on its own checkout page. Lead Radar never sees your card details.",
+    a: "Payments are handled by Razorpay in its own secure payment window. Lead Radar never sees your card or bank details.",
   },
 ];
 

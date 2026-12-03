@@ -45,7 +45,7 @@ export async function getUser(): Promise<User | null> {
   if (!token) return null;
   const row = await db
     .prepare(
-      `SELECT u.id, u.email, u.plan, u.dodo_subscription_id, u.dodo_customer_id, u.plan_event_at, u.email_verified, u.reminder_emails
+      `SELECT u.id, u.email, u.plan, u.razorpay_subscription_id, u.plan_event_at, u.email_verified, u.reminder_emails
        FROM sessions s JOIN users u ON u.id = s.user_id
        WHERE s.token_hash = ? AND s.expires_at > ?`
     )

@@ -21,8 +21,8 @@ export default async function Dashboard() {
   const user = await getUser();
   if (!user) redirect("/login");
   const paid = isPaid(user.plan);
-  // Has paid before, so Dodo knows them as a customer (also true after cancelling, for old invoices).
-  const hasBilling = !!(user.dodo_customer_id || user.dodo_subscription_id);
+  // Pays through a Razorpay subscription, so the plan can be cancelled from here.
+  const hasBilling = paid && !!user.razorpay_subscription_id;
 
   if (!paid) {
     const [samples, kept] = await Promise.all([sampleUsageFor(user), countSaved(user.id)]);

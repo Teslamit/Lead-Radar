@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import ManageBilling from "./ManageBilling";
+import CancelPlan from "./CancelPlan";
 import { toast } from "./ui";
 
 // "Account settings" at the bottom of the dashboard: reminder emails (paid plans) and account deletion.
@@ -47,9 +47,9 @@ export default function AccountBox({ email, paid, reminderEmails, hasBilling = f
         <div className="billing-row">
           <div>
             <b>Billing</b>
-            <p className="note">Cancel or change your plan, update your card and download invoices on Dodo's secure page.</p>
+            <p className="note">Cancel your plan here. To switch between Starter and Pro, choose the other plan under Plans. Payments are handled by Razorpay.</p>
           </div>
-          <ManageBilling />
+          <CancelPlan />
         </div>
       )}
       {paid && (

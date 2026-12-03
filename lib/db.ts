@@ -28,7 +28,7 @@ CREATE TABLE IF NOT EXISTS users (
       email TEXT UNIQUE NOT NULL,
       password_hash TEXT NOT NULL,
       plan TEXT NOT NULL DEFAULT 'free',
-      dodo_subscription_id TEXT,
+      razorpay_subscription_id TEXT,
       plan_event_at TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
@@ -136,12 +136,12 @@ const ADDED_COLUMNS = [
   "ALTER TABLE saved_leads ADD COLUMN follow_up_at INTEGER",
   "ALTER TABLE saved_leads ADD COLUMN reminded_at INTEGER",
   "ALTER TABLE users ADD COLUMN reminder_emails INTEGER NOT NULL DEFAULT 1",
-  // Dodo's customer id, for the "Manage billing" link (from the payment webhook)
-  "ALTER TABLE users ADD COLUMN dodo_customer_id TEXT",
+  // the Razorpay subscription (payments moved from Dodo to Razorpay on 2026-12-03)
+  "ALTER TABLE users ADD COLUMN razorpay_subscription_id TEXT",
 ];
 
 // Raise this when SCHEMA or ADDED_COLUMNS change, so every database runs the setup again once.
-const SCHEMA_VERSION = 3;
+const SCHEMA_VERSION = 4;
 
 async function migrate() {
   const c = client();
@@ -241,8 +241,7 @@ export type User = {
   id: number;
   email: string;
   plan: string;
-  dodo_subscription_id: string | null;
-  dodo_customer_id: string | null;
+  razorpay_subscription_id: string | null;
   plan_event_at: string;
   email_verified: number;
   reminder_emails: number;

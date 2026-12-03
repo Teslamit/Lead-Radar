@@ -1,50 +1,49 @@
 import { NextResponse } from "next/server";
 import { getUser } from "@/lib/auth";
-import { plans } from "@/lib/plans";
+import { isPaid, plans } from "@/lib/plans";
+import { razorpay, razorpayKeys } from "@/lib/razorpay";
 
-// Creates a Dodo Payments checkout session for the signed-in user and returns
-// its URL. Test mode unless DODO_PAYMENTS_ENVIRONMENT=live_mode. Access is
-// granted by the verified webhook, never by the return URL.
+// Starts a Razorpay subscription for the signed-in user. The page then opens Razorpay's own
+// payment window with it (the card details never reach us). Access is granted by the verified
+// webhook, never by the payment window. Someone already paying is moved to the new plan instead
+// of being given a second subscription.
 export async function POST(req: Request) {
   const user = await getUser();
   if (!user) return NextResponse.json({ error: "Sign in to choose a plan." }, { status: 401 });
 
   const body = await req.json().catch(() => null);
   const plan = plans.find((p) => p.id === body?.plan);
-  if (!plan || !plan.productEnv) {
+  if (!plan || !plan.planEnv) {
     return NextResponse.json({ error: "Unknown plan." }, { status: 400 });
   }
 
-  const apiKey = process.env.DODO_PAYMENTS_API_KEY;
-  const productId = process.env[plan.productEnv];
-  if (!apiKey || !productId) {
+  const keys = razorpayKeys();
+  const planId = process.env[plan.planEnv];
+  if (!keys || !planId) {
     return NextResponse.json({ error: "Payments aren't set up yet. Please check back soon." }, { status: 503 });
   }
 
-  // Our own address, never one taken from the request (APP_URL; the request's own origin only in development).
-  const base = process.env.APP_URL || (process.env.NODE_ENV !== "production" ? new URL(req.url).origin : "");
-  if (!base) {
-    console.error("APP_URL is not set; cannot build the checkout return address.");
-    return NextResponse.json({ error: "Payments aren't set up yet. Please check back soon." }, { status: 503 });
+  if (isPaid(user.plan) && user.razorpay_subscription_id) {
+    const res = await razorpay(`/subscriptions/${encodeURIComponent(user.razorpay_subscription_id)}`, {
+      method: "PATCH",
+      body: { plan_id: planId, schedule_change_at: "now", customer_notify: 1 },
+    }).catch(() => null);
+    if (!res?.ok) {
+      console.error("Razorpay plan change failed", res?.status, res?.data?.error?.description);
+      return NextResponse.json({ error: "Couldn't change your plan here. Cancel your current plan first, then choose the new one." }, { status: 502 });
+    }
+    return NextResponse.json({ changed: true });
   }
 
-  const host = process.env.DODO_PAYMENTS_ENVIRONMENT === "live_mode" ? "live" : "test";
-  const res = await fetch(`https://${host}.dodopayments.com/checkouts`, {
+  const res = await razorpay("/subscriptions", {
     method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
-    body: JSON.stringify({
-      product_cart: [{ product_id: productId, quantity: 1 }],
-      customer: { email: user.email },
-      metadata: { user_id: String(user.id) },
-      return_url: `${base}/dashboard?checkout=done`,
-      cancel_url: `${base}/dashboard#pricing`, // shows a back button on Dodo's checkout page
-    }),
-    signal: AbortSignal.timeout(30_000),
-  });
-  const data = await res.json().catch(() => null);
-  if (!res.ok || !data?.checkout_url) {
-    console.error("Dodo checkout failed", res.status);
+    // total_count is required: 120 monthly payments (10 years), ended earlier by cancelling.
+    body: { plan_id: planId, total_count: 120, quantity: 1, customer_notify: 1, notes: { user_id: String(user.id) } },
+  }).catch(() => null);
+  if (!res?.ok || !res.data?.id) {
+    console.error("Razorpay subscription failed", res?.status, res?.data?.error?.description);
     return NextResponse.json({ error: "Couldn't start checkout. Please try again." }, { status: 502 });
   }
-  return NextResponse.json({ url: data.checkout_url });
+  // The key id is public by design (Razorpay's payment window needs it); the secret never leaves the server.
+  return NextResponse.json({ keyId: keys.keyId, subscriptionId: res.data.id, planName: plan.name, email: user.email });
 }

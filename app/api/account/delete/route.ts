@@ -3,7 +3,7 @@ import { endSession, getUser, verifyPassword } from "@/lib/auth";
 import { db } from "@/lib/db";
 
 // Lets someone delete their own account and everything we keep about it. They must type their
-// password again. A paid plan has to be cancelled first, because deleting here cannot stop Dodo
+// password again. A paid plan has to be cancelled first, because deleting here cannot stop Razorpay
 // from charging them.
 export async function POST(req: Request) {
   const user = await getUser();
@@ -16,7 +16,7 @@ export async function POST(req: Request) {
   }
   if (user.plan !== "free") {
     return NextResponse.json(
-      { error: "You have a paid plan. Please cancel your subscription first (Manage billing, above) so you aren't charged again, then delete your account." },
+      { error: "You have a paid plan. Please cancel your subscription first (Cancel plan, under Account settings) so you aren't charged again, then delete your account." },
       { status: 409 }
     );
   }
