@@ -49,7 +49,7 @@ const faqs = [
   },
   {
     q: "What do I get for free?",
-    a: "Example leads with their draft notes, and 2 free samples a month (1 lead each). Full searches, saved leads, follow-up reminders, CSV download and Fill from my website are part of the paid plans, shown in the Pricing section on this page.",
+    a: "Example leads with their draft notes, 2 free samples a month (1 lead each) and Fill from my website. Full searches, saved leads, follow-up reminders and CSV download are part of the paid plans, shown in the Pricing section on this page.",
   },
   {
     q: "Will I get removed or blocked for reaching out?",

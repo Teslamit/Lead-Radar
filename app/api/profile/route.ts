@@ -1,13 +1,12 @@
 import { NextResponse } from "next/server";
 import { getUser } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { isPaid, UPGRADE_ERROR } from "@/lib/plans";
 import { clientIp } from "@/lib/loginLimit";
 import { checkSiteUrl, profileFromSite, SiteError } from "@/lib/siteProfile";
 
-// "Fill from my website": reads one public page and drafts the three boxes. A paid feature (signed in,
-// paid plan). It is also limited per IP address and per day overall, because each use costs
-// a little Gemini quota. IP addresses are kept for the 24-hour window only (the Privacy page says so).
+// "Fill from my website": reads one public page and drafts the three boxes. Needs sign-in, on any plan.
+// It is limited per IP address and per day overall, because each use costs a little Gemini quota.
+// IP addresses are kept for the 24-hour window only (the Privacy page says so).
 const PER_IP_PER_DAY = 10;
 const DAILY_CAP = 500;
 const DAY = 24 * 60 * 60 * 1000;
@@ -17,7 +16,6 @@ export const maxDuration = 60;
 export async function POST(req: Request) {
   const user = await getUser();
   if (!user) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
-  if (!isPaid(user.plan)) return NextResponse.json({ error: UPGRADE_ERROR, upgrade: true }, { status: 402 });
   const body = await req.json().catch(() => null);
   let url: URL;
   try {

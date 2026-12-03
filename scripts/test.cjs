@@ -272,7 +272,8 @@ async function run() {
     const s = await search(a);
     check("a free account cannot run a full search (402)", s.status === 402 && s.json?.upgrade === true);
     check("a free account cannot use saved leads (402)", (await a.call("/api/leads")).status === 402);
-    check("a free account cannot fill from a website (402)", (await a.call("/api/profile", { method: "POST", body: { url: "example.com" } })).status === 402);
+    // 503 = let through, then stopped only because the test copy has no AI key
+    check("a free account may fill from a website", (await a.call("/api/profile", { method: "POST", body: { url: "example.com" } })).status === 503);
     check("a free account has no searches", (await a.call("/api/me")).json?.left === 0);
     check("a visitor cannot run a sample (401)", (await person("10.0.1.9").call("/api/sample", { method: "POST", body: { product: "x", audience: "y", keywords: "z" } })).status === 401);
   }

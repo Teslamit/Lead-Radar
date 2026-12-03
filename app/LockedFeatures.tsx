@@ -11,7 +11,6 @@ const features = [
   { title: "Saved leads", text: "Keep the leads you'll contact, with a status, lists and private notes, and see your reply rate." },
   { title: "Follow-up reminders", text: "Mark a lead as contacted and get a nudge, with a follow-up draft, if they haven't replied." },
   { title: "CSV download", text: "Take your leads and drafts to a spreadsheet or your CRM." },
-  { title: "Fill from your website", text: "Type your site and we draft the three boxes for you." },
 ];
 
 export default function LockedFeatures({ keptSaved = 0 }: { keptSaved?: number }) {

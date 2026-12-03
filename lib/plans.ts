@@ -3,13 +3,13 @@
 // holding the Dodo product ID for that plan. `sampleTries` is how many free 1-lead
 // samples the plan gets each month.
 //
-// The Free plan is a look around: example leads and free samples only. Everything else
-// (full searches, saved leads, follow-up reminders, CSV download, fill from website) needs a
-// paid plan. The server checks this too (`isPaid`), not just the page.
+// The Free plan is a look around: example leads, free samples (2 leads a month at most) and
+// fill from website. Everything else (full searches, saved leads, follow-up reminders,
+// CSV download) needs a paid plan. The server checks this too (`isPaid`), not just the page.
 export const plans = [
   {
     id: "free", name: "Free", price: "$0", per: "", searches: "Example leads + free samples", limit: 0, period: "lifetime", sampleTries: 2, productEnv: null,
-    features: ["Example leads with draft notes", "2 free samples a month (1 lead each)"],
+    features: ["Example leads with draft notes", "2 free samples a month (1 lead each)", "Fill from your website"],
   },
   {
     id: "starter", name: "Starter", price: "$9", per: "/month", searches: "50 searches a month", limit: 50, period: "month", sampleTries: 5, productEnv: "DODO_PRODUCT_STARTER",

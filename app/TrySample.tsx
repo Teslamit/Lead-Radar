@@ -5,6 +5,7 @@ import { pollJob, rememberJob, savedJob, type JobStage } from "./pollJob";
 import KeywordHint from "./KeywordHint";
 import LeadCard from "./LeadCard";
 import SearchProgress from "./SearchProgress";
+import SiteFill from "./SiteFill";
 import { ScoreBadge } from "./ui";
 import type { LeadWithDraft } from "@/lib/types";
 
@@ -222,6 +223,7 @@ export default function TrySample({ samplesLeft, samplesPerMonth }: { samplesLef
           </span>
         </div>
         <form key={formKey} ref={formRef} onSubmit={submit}>
+          <SiteFill />
           <label>
             <span className="field-num">1</span> What my product does
             <textarea name="product" required defaultValue={own ? "" : EXAMPLE.product} placeholder={own ? "e.g. " + EXAMPLE.product : undefined} />
