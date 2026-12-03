@@ -13,7 +13,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Choose a password of at least 8 characters." }, { status: 400 });
   }
 
-  const row = db
+  const row = await db
     .prepare("SELECT user_id FROM password_resets WHERE token_hash = ? AND expires_at > ?")
     .get(sha256(token), Date.now()) as { user_id: number } | undefined;
   if (!row) {
@@ -21,14 +21,15 @@ export async function POST(req: Request) {
   }
 
   // Change the password, use up the link, and sign the account out everywhere.
-  db.exec("BEGIN IMMEDIATE");
   try {
-    db.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(hashPassword(password), row.user_id);
-    db.prepare("DELETE FROM password_resets WHERE user_id = ?").run(row.user_id);
-    db.prepare("DELETE FROM sessions WHERE user_id = ?").run(row.user_id);
-    db.exec("COMMIT");
+    await db.transaction(async (tx) => {
+      await tx.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(hashPassword(password), row.user_id);
+      await tx.prepare("DELETE FROM password_resets WHERE user_id = ?").run(row.user_id);
+      await tx.prepare("DELETE FROM sessions WHERE user_id = ?").run(row.user_id);
+      // The reset link came by email, so the address is proven.
+      await tx.prepare("UPDATE users SET email_verified = 1 WHERE id = ?").run(row.user_id);
+    });
   } catch (err) {
-    db.exec("ROLLBACK");
     console.error(err);
     return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 });
   }

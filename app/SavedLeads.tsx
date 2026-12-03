@@ -2,48 +2,51 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { savedToCsv } from "@/lib/toCsv";
-import { STATUSES, STATUS_LABEL, type SavedLead, type Status } from "@/lib/savedLeads";
+import { followUpDraft, FOLLOW_UP_DAYS, isDue, STATUSES, STATUS_LABEL, type SavedLead, type SavedSummary, type Status } from "@/lib/savedLeads";
+import { copyText, ScoreBadge, toast } from "./ui";
 
 const NEW_LIST = "__new__";
 
+const dueText = (at: number) => {
+  const days = Math.round((at - Date.now()) / 86_400_000);
+  if (days <= 0) return "today";
+  if (days === 1) return "tomorrow";
+  return new Date(at).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+};
+
 // The signed-in person's saved leads: a small dashboard (counts by status, reply rate), filters,
-// and one card per lead with status, list, a private note and the draft. Nothing is shown to visitors.
-export default function SavedLeads() {
-  // undefined = still loading, null = not signed in (nothing is shown)
-  const [leads, setLeads] = useState<SavedLead[] | null | undefined>(undefined);
-  const [limit, setLimit] = useState(0);
-  const [left, setLeft] = useState<number | null>(null);
+// and one card per lead with status, list, a private note and the draft. The dashboard passes the
+// list it read on the server, so it shows at once; it is read again when a lead is saved.
+export default function SavedLeads({ initial }: { initial: SavedSummary }) {
+  const [leads, setLeads] = useState<SavedLead[] | null>(initial.leads);
+  const [limit, setLimit] = useState(initial.limit);
   const [statusFilter, setStatusFilter] = useState<Status | "all">("all");
   const [listFilter, setListFilter] = useState("all");
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
   const [newListFor, setNewListFor] = useState<number | null>(null);
-  const [copied, setCopied] = useState<number | null>(null);
   const [error, setError] = useState("");
 
   async function load() {
-    // ask who is signed in first, so visitors never trigger a "not signed in" error from the leads request
-    const me = await fetch("/api/me").then((r) => r.json()).catch(() => null);
-    if (!me?.user) return setLeads(null);
-    setLeft(me.left);
     const res = await fetch("/api/leads").catch(() => null);
-    if (!res || !res.ok) return setLeads(null); // e.g. email not confirmed yet
+    if (!res || !res.ok) return;
     const data = await res.json();
     setLeads(data.leads);
     setLimit(data.limit);
   }
 
   useEffect(() => {
-    load();
-    // the search form announces sign-in / sign-out ("lr-auth") and each Save ("lr-saved")
-    window.addEventListener("lr-auth", load);
+    // the search results announce each Save ("lr-saved")
     window.addEventListener("lr-saved", load);
-    return () => {
-      window.removeEventListener("lr-auth", load);
-      window.removeEventListener("lr-saved", load);
-    };
+    return () => window.removeEventListener("lr-saved", load);
   }, []);
 
+  // Reminders depend on the time and the viewer's date format, so they are worked out in the
+  // browser only (the server's version would differ and the page would have to redraw).
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => setNow(Date.now()), [leads]);
   const list = leads ?? [];
+  const due = now === null ? [] : list.filter((l) => isDue(l, now));
+  const upcoming = now === null ? 0 : list.filter((l) => l.status === "contacted" && l.followUpAt !== null && !isDue(l, now)).length;
   const counts = useMemo(() => {
     const c = Object.fromEntries(STATUSES.map((s) => [s, 0])) as Record<Status, number>;
     for (const l of list) c[l.status]++;
@@ -58,7 +61,7 @@ export default function SavedLeads() {
   const answered = counts.replied + counts.won;
   const shown = list.filter((l) => (statusFilter === "all" || l.status === statusFilter) && (listFilter === "all" || l.list === listFilter));
 
-  async function change(id: number, changes: Partial<Pick<SavedLead, "status" | "note" | "list" | "draft">>) {
+  async function change(id: number, changes: Partial<Pick<SavedLead, "status" | "note" | "list" | "draft">> & { followUpDays?: number }) {
     setError("");
     const res = await fetch(`/api/leads/${id}`, {
       method: "PATCH",
@@ -68,6 +71,11 @@ export default function SavedLeads() {
     const data = await res.json().catch(() => ({}));
     if (!res.ok) return setError(data.error ?? "Couldn't save that change.");
     setLeads((prev) => prev && prev.map((l) => (l.id === id ? data.lead : l)));
+    if (changes.status === "contacted") toast("Marked as contacted. We'll remind you to follow up in 3 days.");
+    else if (changes.status) toast(`Marked as ${STATUS_LABEL[changes.status].toLowerCase()}`);
+    else if (changes.list) toast(`Moved to ${changes.list}`);
+    else if (changes.followUpDays === 0) toast("Reminder cleared");
+    else if (changes.followUpDays) toast(`We'll remind you ${dueText(data.lead.followUpAt)}`);
   }
 
   async function removeOne(id: number) {
@@ -75,6 +83,7 @@ export default function SavedLeads() {
     const res = await fetch(`/api/leads/${id}`, { method: "DELETE" });
     if (!res.ok) return setError("Couldn't remove that lead.");
     setLeads((prev) => prev && prev.filter((l) => l.id !== id));
+    toast("Lead removed");
     window.dispatchEvent(new Event("lr-saved")); // the result cards above can offer Save again
   }
 
@@ -99,12 +108,10 @@ export default function SavedLeads() {
     URL.revokeObjectURL(url);
   }
 
-  async function copy(id: number, button: HTMLElement) {
+  function copy(button: HTMLElement) {
     // copy what is in the draft box right now, even if it hasn't been saved yet
     const box = button.closest("article")?.querySelector<HTMLTextAreaElement>("textarea.draft");
-    await navigator.clipboard.writeText(box?.value ?? "");
-    setCopied(id);
-    setTimeout(() => setCopied(null), 1500);
+    copyText(box?.value ?? "");
   }
 
   function toggleExpanded(id: number) {
@@ -126,7 +133,6 @@ export default function SavedLeads() {
         <div className="stat"><b>{counts.contacted}</b><span>Contacted</span></div>
         <div className="stat"><b>{counts.replied}</b><span>Replied</span></div>
         <div className="stat"><b>{counts.won}</b><span>Won</span></div>
-        {left !== null && <div className="stat"><b>{left}</b><span>Searches left</span></div>}
       </div>
       {contacted > 0 && (
         <p className="note saved-rate">
@@ -134,8 +140,36 @@ export default function SavedLeads() {
         </p>
       )}
 
+      {due.length > 0 && (
+        <div className="followups">
+          <h3>
+            <span className="bell" aria-hidden="true">🔔</span> Follow up today <span className="count">{due.length}</span>
+          </h3>
+          <p className="note">You contacted these people and haven't marked a reply. A short follow-up is ready to copy.</p>
+          {due.map((l) => (
+            <FollowUp
+              key={l.id}
+              lead={l}
+              onSnooze={() => change(l.id, { followUpDays: 3 })}
+              onDone={() => change(l.id, { followUpDays: 0 })}
+              onReplied={() => change(l.id, { status: "replied" })}
+            />
+          ))}
+        </div>
+      )}
+      {upcoming > 0 && (
+        <p className="note saved-rate">
+          {upcoming} more follow-up {upcoming === 1 ? "reminder is" : "reminders are"} coming up.
+        </p>
+      )}
+
       {list.length === 0 ? (
-        <p className="note saved-empty">No saved leads yet. Press Save on a lead in your results and it will appear here.</p>
+        <div className="empty saved-empty">
+          <span className="empty-icon" aria-hidden="true">☆</span>
+          <p>
+            <b>No saved leads yet.</b> Press <b>Save lead</b> on a result you want to contact. You can then mark who you wrote to and who replied.
+          </p>
+        </div>
       ) : (
         <>
           <div className="saved-bar" role="group" aria-label="Filter by status">
@@ -164,14 +198,14 @@ export default function SavedLeads() {
 
           {shown.length === 0 && <p className="note saved-empty">No saved leads match this filter.</p>}
           {shown.map((l) => (
-            <article className="card saved-card" key={l.id}>
+            <article className={`card saved-card status-${l.status}`} key={l.id}>
               <div className="card-top">
                 <div>
                   <h2>{l.name}</h2>
                   <p className="headline">{l.headline || (l.postedAt ? `Posted ${l.postedAt}` : "")}</p>
                   {l.reason && <p className="reason">{l.reason}</p>}
                 </div>
-                <span className="score" title="Fit score">{l.score}/10</span>
+                <ScoreBadge score={l.score} />
               </div>
               <p className={expanded.has(l.id) ? "snippet" : "snippet clamped"}>“{l.post}”</p>
               {(l.post.length > 240 || l.post.split("\n").length > 4) && (
@@ -221,6 +255,20 @@ export default function SavedLeads() {
                 </label>
               </div>
 
+              {l.status === "contacted" && (
+                <label className="follow-pick">
+                  Follow-up reminder {now !== null && l.followUpAt !== null && <span className="note">(due {dueText(l.followUpAt)})</span>}
+                  <select value="" onChange={(e) => e.target.value !== "" && change(l.id, { followUpDays: Number(e.target.value) })}>
+                    <option value="">{l.followUpAt !== null ? "Change…" : "Set a reminder…"}</option>
+                    {FOLLOW_UP_DAYS.filter((d) => d > 0).map((d) => (
+                      <option key={d} value={d}>
+                        In {d} {d === 1 ? "day" : "days"}
+                      </option>
+                    ))}
+                    {l.followUpAt !== null && <option value="0">No reminder</option>}
+                  </select>
+                </label>
+              )}
               <label>
                 My note (only you see this)
                 <textarea
@@ -240,7 +288,7 @@ export default function SavedLeads() {
                 />
               </label>
               <div className="actions">
-                <button type="button" onClick={(e) => copy(l.id, e.currentTarget)}>{copied === l.id ? "Copied!" : "Copy"}</button>
+                <button type="button" onClick={(e) => copy(e.currentTarget)}>Copy draft</button>
                 <a className="button secondary" href={l.url} target="_blank" rel="noopener noreferrer">Open post</a>
                 {l.profileUrl && (
                   <a className="button secondary" href={l.profileUrl} target="_blank" rel="noopener noreferrer">View profile</a>
@@ -252,5 +300,36 @@ export default function SavedLeads() {
         </>
       )}
     </section>
+  );
+}
+
+// One lead that is due a follow-up: who, the follow-up draft (editable) and what to do next.
+function FollowUp({ lead, onSnooze, onDone, onReplied }: { lead: SavedLead; onSnooze: () => void; onDone: () => void; onReplied: () => void }) {
+  const [text, setText] = useState(() => followUpDraft(lead));
+  return (
+    <article className="followup">
+      <div className="followup-top">
+        <b>{lead.name}</b>
+        <span className="note">contacted, no reply yet</span>
+      </div>
+      <textarea className="draft" value={text} onChange={(e) => setText(e.target.value)} aria-label={`Follow-up note for ${lead.name}`} />
+      <div className="actions">
+        <button type="button" onClick={() => copyText(text)}>
+          Copy follow-up
+        </button>
+        <a className="button secondary" href={lead.url} target="_blank" rel="noopener noreferrer">
+          Open post ↗
+        </a>
+        <button type="button" className="secondary" onClick={onReplied}>
+          They replied
+        </button>
+        <button type="button" className="secondary" onClick={onSnooze}>
+          Remind me in 3 days
+        </button>
+        <button type="button" className="link" onClick={onDone}>
+          Done, no more reminders
+        </button>
+      </div>
+    </article>
   );
 }

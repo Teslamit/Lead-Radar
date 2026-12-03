@@ -73,6 +73,21 @@ const logLink = (kind, email) => {
   return m ? m[1] : null;
 };
 
+// Sign-up does not sign in: open the emailed confirm link, then sign in.
+async function confirmAndSignIn(who, email, password) {
+  await sleep(800);
+  const link = logLink("Email verification", email);
+  if (link) await who.call(new URL(link).pathname + new URL(link).search);
+  return who.call("/api/auth/login", { method: "POST", body: { email, password } });
+}
+
+// Puts an account on a plan directly in the database (paid features are tested without a payment).
+function setPlan(email, plan) {
+  const db = new DatabaseSync(DB_PATH);
+  db.prepare("UPDATE users SET plan = ? WHERE email = ?").run(plan, email);
+  db.close();
+}
+
 async function waitlistChecks() {
   // A separate copy of the app with sign-ups closed. It has its own port, database and build folder.
   const port = 3101;
@@ -137,7 +152,37 @@ async function waitlistChecks() {
   }
 }
 
-async function startServer() {
+// Stops only a test server we started (and its helper processes) and waits until it is gone.
+async function stopServer(child) {
+  if (!child || child.exitCode !== null) return;
+  const gone = new Promise((r) => child.once("exit", r));
+  if (process.platform === "win32") spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore" });
+  else child.kill();
+  await gone;
+  await sleep(1000);
+}
+
+// The normal setting: no email confirmation. Runs on a restarted test server with the same database.
+async function noConfirmationChecks() {
+  const GOOD = "correct horse battery";
+  console.log("\nemail confirmation switched off (the default)");
+  const n = person("10.0.7.1");
+  const email = "noconfirm@example.com";
+  const su = await n.call("/api/auth/signup", { method: "POST", body: { email, password: GOOD } });
+  check("sign-up signs you in", su.status === 200 && su.json?.signedIn === true);
+  const me = await n.call("/api/me");
+  check("and the account counts as confirmed", me.json?.user?.email === email && me.json?.needsVerification === false);
+  check("a new account can run a sample at once", (await n.call("/api/sample", { method: "POST", body: { product: "I automate invoicing", audience: "Freelancers", keywords: "invoicing" } })).status === 202);
+  await sleep(500);
+  check("no confirm link is sent", !logLink("Email verification", email));
+  const old = person("10.0.7.2"); // b@example.com signed up while confirmation was on and never confirmed
+  check("an account that never confirmed can sign in", (await old.call("/api/auth/login", { method: "POST", body: { email: "b@example.com", password: GOOD } })).status === 200);
+  const db = new DatabaseSync(DB_PATH);
+  check("the database still shows it as unconfirmed", db.prepare("SELECT email_verified AS v FROM users WHERE email = ?").get("b@example.com").v === 0);
+  db.close();
+}
+
+async function startServer(extraEnv = {}) {
   const env = {
     ...process.env,
     PORT: String(PORT),
@@ -148,14 +193,16 @@ async function startServer() {
     GEMINI_API_KEY: "",
     RESEND_API_KEY: "",
     DODO_PAYMENTS_API_KEY: "",
-    REQUIRE_EMAIL_VERIFICATION: "true",
     DODO_PAYMENTS_WEBHOOK_KEY: WEBHOOK_SECRET,
     DODO_PRODUCT_STARTER: "pdt_test_starter",
     DODO_PRODUCT_PRO: "pdt_test_pro",
     APP_URL: BASE,
     SAMPLE_DAILY_CAP: "100",
     CONTACT_EMAIL: "help@example.com",
+    CRON_SECRET: "test-cron-secret",
+    EMAIL_CONFIRMATION: "on", // the main checks cover it; noConfirmationChecks() covers it switched off
     NODE_ENV: "development",
+    ...extraEnv,
   };
   const child = spawn(process.execPath, [path.join(root, "node_modules", "next", "dist", "bin", "next"), "dev", "-p", String(PORT)], {
     cwd: root,
@@ -199,10 +246,12 @@ async function run() {
   const search = (who, extra = {}) =>
     who.call("/api/search", { method: "POST", body: { product: "I automate invoicing for freelancers", audience: "Freelancers", keywords: "invoicing, billing", ...extra } });
   {
-    const r = await search(a);
-    check("unconfirmed account cannot search", r.status === 403 && r.json?.needsVerification === true);
-    const me = await a.call("/api/me");
-    check("/api/me says confirmation is needed", me.json?.needsVerification === true);
+    check("sign-up does not sign you in", (await search(a)).status === 401);
+    const early = await a.call("/api/auth/login", { method: "POST", body: { email: emailA, password: GOOD } });
+    check("an unconfirmed account cannot sign in (403)", early.status === 403 && early.json?.unverified === true);
+    const resendA = await a.call("/api/auth/resend-verification", { method: "POST", body: { email: emailA } });
+    const resendX = await a.call("/api/auth/resend-verification", { method: "POST", body: { email: "nobody@example.com" } });
+    check("resend answers the same whether or not the email exists", resendA.status === 200 && resendA.json?.message === resendX.json?.message);
     await sleep(500);
     const link = logLink("Email verification", emailA);
     check("a confirm link was sent", !!link);
@@ -211,12 +260,25 @@ async function run() {
       const v = await a.call(url.pathname + url.search);
       check("the link confirms the email and redirects", v.status >= 300 && v.status < 400 && /verified=1/.test(v.location || ""));
       const again = await a.call(url.pathname + url.search);
-      check("the link works only once", /verified=0/.test(again.location || ""));
+      check("opening the link again still works (email scanners open links first)", /verified=1/.test(again.location || ""));
     }
+    check("a made-up link is refused", /verified=0/.test((await a.call("/api/auth/verify?token=" + "0".repeat(64))).location || ""));
+    check("after confirming, sign-in works", (await a.call("/api/auth/login", { method: "POST", body: { email: emailA, password: GOOD } })).status === 200);
     check("/api/me now shows confirmed", (await a.call("/api/me")).json?.needsVerification === false);
   }
 
-  console.log("\nsearch, jobs and limits (fake leads)");
+  console.log("\nfree plan: samples only, paid features locked");
+  {
+    const s = await search(a);
+    check("a free account cannot run a full search (402)", s.status === 402 && s.json?.upgrade === true);
+    check("a free account cannot use saved leads (402)", (await a.call("/api/leads")).status === 402);
+    check("a free account cannot fill from a website (402)", (await a.call("/api/profile", { method: "POST", body: { url: "example.com" } })).status === 402);
+    check("a free account has no searches", (await a.call("/api/me")).json?.left === 0);
+    check("a visitor cannot run a sample (401)", (await person("10.0.1.9").call("/api/sample", { method: "POST", body: { product: "x", audience: "y", keywords: "z" } })).status === 401);
+  }
+  setPlan(emailA, "starter");
+
+  console.log("\nsearch, jobs and limits (fake leads, Starter plan)");
   let firstJob = null;
   {
     const r = await search(a);
@@ -225,7 +287,7 @@ async function run() {
     const job = firstJob && (await waitForJob(a, firstJob));
     check("the job finishes with 5 leads", job?.status === "done" && job.result?.leads?.length === 5, JSON.stringify(job)?.slice(0, 160));
     check("leads are marked as sample data", job?.result?.sample === true);
-    check("one search was used (4 left)", job?.result?.left === 4);
+    check("one search was used (49 left)", job?.result?.left === 49);
     const scores = job?.result?.leads?.map((l) => l.score) ?? [];
     check("leads are sorted best first", scores.every((s, i) => i === 0 || scores[i - 1] >= s));
 
@@ -235,9 +297,11 @@ async function run() {
     check("a signed-out visitor cannot read the job", (await person("10.0.0.5").call(`/api/jobs/${firstJob}`)).status === 404);
     check("a made-up job id is refused", (await a.call("/api/jobs/not-a-job")).status === 404);
 
-    for (let i = 0; i < 4; i++) await search(a); // uses 4 more: 5 of 5
-    const sixth = await search(a);
-    check("the 6th free search is refused (402)", sixth.status === 402 && sixth.json?.limitReached === true);
+    const dbu = new DatabaseSync(DB_PATH);
+    dbu.prepare("UPDATE usage SET count = 50 WHERE user_id = (SELECT id FROM users WHERE email = ?) AND period NOT LIKE 'sample:%'").run(emailA);
+    dbu.close();
+    const over = await search(a);
+    check("a search past the plan's 50 is refused (402)", over.status === 402 && over.json?.limitReached === true);
     check("/api/me shows 0 searches left", (await a.call("/api/me")).json?.left === 0);
   }
 
@@ -277,23 +341,20 @@ async function run() {
   {
     const sample = (who, extra = {}) =>
       who.call("/api/sample", { method: "POST", body: { product: "I automate invoicing", audience: "Freelancers", keywords: "invoicing", ...extra } });
-    const visitor = person("10.0.1.1");
-    check("a visitor needs a valid email", (await sample(visitor, { email: "nope" })).status === 400);
-    const v1 = await sample(visitor, { email: "visitor@example.com" });
-    check("a visitor's first sample starts", v1.status === 202);
-    const vj = v1.json?.jobId && (await waitForJob(visitor, v1.json.jobId));
-    check("a sample shows exactly one lead", vj?.status === "done" && !!vj.result?.lead && vj.result.triesLeft === 1);
-    const v2 = await sample(visitor, { email: "visitor@example.com" });
-    check("a visitor's second sample starts", v2.status === 202);
-    const v3 = await sample(visitor, { email: "visitor@example.com" });
-    check("a visitor's third sample is refused", v3.status === 403 && v3.json?.limitReached === true);
-
-    const s1 = await sample(a);
-    check("a signed-in free user needs no email", s1.status === 202);
-    await sample(a);
-    const s3 = await sample(a);
-    check("a free account gets 2 samples a month", s3.status === 403);
-    check("/api/me reports 0 samples left", (await a.call("/api/me")).json?.sampleLeft === 0);
+    check("a visitor's sample is refused (401)", (await sample(person("10.0.1.1"))).status === 401);
+    const f = person("10.0.1.2");
+    await f.call("/api/auth/signup", { method: "POST", body: { email: "f@example.com", password: GOOD } });
+    check("an unconfirmed account cannot run a sample (401)", (await sample(f)).status === 401);
+    await confirmAndSignIn(f, "f@example.com", GOOD);
+    const s1 = await sample(f);
+    check("a free account's first sample starts", s1.status === 202);
+    const sj = s1.json?.jobId && (await waitForJob(f, s1.json.jobId));
+    check("a sample shows exactly one lead", sj?.status === "done" && !!sj.result?.lead && sj.result.triesLeft === 1);
+    check("a free account's second sample starts", (await sample(f)).status === 202);
+    const s3 = await sample(f);
+    check("a free account gets 2 samples a month", s3.status === 403 && s3.json?.limitReached === true);
+    check("/api/me reports 0 samples left", (await f.call("/api/me")).json?.sampleLeft === 0);
+    check("a Starter account gets its own samples", (await sample(a)).status === 202);
   }
 
 
@@ -340,16 +401,43 @@ async function run() {
     check("an unknown status is refused (400)", (await a.call(`/api/leads/${id1}`, { method: "PATCH", body: { status: "boss" } })).status === 400);
     check("counts follow the statuses", (await a.call("/api/leads")).json?.counts?.contacted === 1);
     check("long notes are cut to 1000 characters", (await a.call(`/api/leads/${id1}`, { method: "PATCH", body: { note: "x".repeat(5000) } })).json?.lead?.note?.length === 1000);
+
+    // follow-up reminders
+    const day = 24 * 60 * 60 * 1000;
+    const near = (at, days) => typeof at === "number" && Math.abs(at - (Date.now() + days * day)) < 60_000;
+    check("marking a lead contacted sets a reminder in 3 days", near(l1?.followUpAt, 3), String(l1?.followUpAt));
+    const p7 = await a.call(`/api/leads/${id1}`, { method: "PATCH", body: { followUpDays: 7 } });
+    check("the reminder can be moved to 7 days", near(p7.json?.lead?.followUpAt, 7));
+    check("an unknown reminder time is refused (400)", (await a.call(`/api/leads/${id1}`, { method: "PATCH", body: { followUpDays: 5 } })).status === 400);
+    const cron = (secret) => fetch(BASE + "/api/cron/reminders", { headers: secret ? { Authorization: `Bearer ${secret}` } : {} }).then(async (r) => ({ status: r.status, json: await r.json().catch(() => null) }));
+    check("the reminder job needs the cron secret (401)", (await cron()).status === 401 && (await cron("wrong")).status === 401);
+    check("nothing is due yet, so no email", (await cron("test-cron-secret")).json?.emails === 0);
+    const dbr = new DatabaseSync(DB_PATH);
+    dbr.prepare("UPDATE saved_leads SET follow_up_at = ? WHERE id = ?").run(Date.now() - 1000, id1);
+    dbr.close();
+    check("a due reminder sends one email", (await cron("test-cron-secret")).json?.emails === 1);
+    await sleep(300);
+    check("the email names the lead", new RegExp("\\[dev\\] Follow-up reminder for " + emailA.replace(".", "\\.") + ": Pat Example").test(serverLog));
+    check("the same reminder is emailed only once", (await cron("test-cron-secret")).json?.emails === 0);
+    check("reminder emails can be turned off", (await a.call("/api/account/settings", { method: "POST", body: { reminderEmails: false } })).json?.reminderEmails === false);
+    await a.call(`/api/leads/${id1}`, { method: "PATCH", body: { followUpDays: 1 } });
+    const dbr2 = new DatabaseSync(DB_PATH);
+    dbr2.prepare("UPDATE saved_leads SET follow_up_at = ? WHERE id = ?").run(Date.now() - 1000, id1);
+    dbr2.close();
+    check("with emails off, a due reminder sends nothing", (await cron("test-cron-secret")).json?.emails === 0);
+    await a.call("/api/account/settings", { method: "POST", body: { reminderEmails: true } });
+    const replied = await a.call(`/api/leads/${id1}`, { method: "PATCH", body: { status: "replied" } });
+    check("a reply clears the reminder", replied.json?.lead?.followUpAt === null);
+    await a.call(`/api/leads/${id1}`, { method: "PATCH", body: { status: "contacted" } }); // back as it was for the checks below
     check("a bad id is 404", (await a.call("/api/leads/abc", { method: "DELETE" })).status === 404);
 
     // a second, confirmed person must not see or touch the first person's leads
     const o = person("10.0.6.5");
     const oEmail = "o@example.com";
     await o.call("/api/auth/signup", { method: "POST", body: { email: oEmail, password: GOOD } });
-    check("an unconfirmed account cannot use saved leads (403)", (await o.call("/api/leads")).status === 403);
-    await sleep(800);
-    const oLink = logLink("Email verification", oEmail);
-    if (oLink) await o.call(new URL(oLink).pathname + new URL(oLink).search);
+    check("a new account is not signed in until confirmed (401)", (await o.call("/api/leads")).status === 401);
+    await confirmAndSignIn(o, oEmail, GOOD);
+    setPlan(oEmail, "starter");
     check("another person starts with nothing", (await o.call("/api/leads")).json?.leads?.length === 0);
     check("another person cannot change my lead (404)", (await o.call(`/api/leads/${id1}`, { method: "PATCH", body: { status: "won" } })).status === 404);
     check("another person cannot delete my lead (404)", (await o.call(`/api/leads/${id1}`, { method: "DELETE" })).status === 404);
@@ -377,6 +465,7 @@ async function run() {
   {
     const t = person("10.0.2.1");
     await t.call("/api/auth/signup", { method: "POST", body: { email: "t@example.com", password: GOOD } });
+    await confirmAndSignIn(t, "t@example.com", GOOD);
     const statuses = [];
     for (let i = 0; i < 5; i++) statuses.push((await t.call("/api/auth/login", { method: "POST", body: { email: "t@example.com", password: "wrong password" + i } })).status);
     check("5 wrong passwords are 401", statuses.every((s) => s === 401));
@@ -409,9 +498,7 @@ async function run() {
   const w = person("10.0.4.1");
   const wEmail = "w@example.com";
   await w.call("/api/auth/signup", { method: "POST", body: { email: wEmail, password: GOOD } });
-  await sleep(800);
-const wLink = logLink("Email verification", wEmail);
-  if (wLink) await w.call(new URL(wLink).pathname + new URL(wLink).search);
+  await confirmAndSignIn(w, wEmail, GOOD);
   {
     const db = new DatabaseSync(DB_PATH);
     const wid = db.prepare("SELECT id FROM users WHERE email = ?").get(wEmail).id;
@@ -432,7 +519,7 @@ const wLink = logLink("Email verification", wEmail);
       });
       return { status: res.status, id: msgId };
     };
-    const sub = (extra = {}) => ({ subscription_id: "sub_T", product_id: "pdt_test_pro", metadata: { user_id: String(wid) }, customer: { email: wEmail }, ...extra });
+    const sub = (extra = {}) => ({ subscription_id: "sub_T", product_id: "pdt_test_pro", metadata: { user_id: String(wid) }, customer: { customer_id: "cus_T", email: wEmail }, ...extra });
     const plan = async () => (await w.call("/api/me")).json?.user?.planId;
     const t0 = new Date(Date.now() - 60000);
 
@@ -441,6 +528,11 @@ const wLink = logLink("Email verification", wEmail);
     const act = await send("subscription.active", sub(), { ts: t0 });
     check("a signed 'active' message makes the user Pro", act.status === 200 && (await plan()) === "pro");
     check("Pro has 250 searches", (await w.call("/api/me")).json?.left === 250);
+    const cdb = new DatabaseSync(DB_PATH);
+    check("the Dodo customer id is kept for Manage billing", cdb.prepare("SELECT dodo_customer_id AS c FROM users WHERE id = ?").get(wid).c === "cus_T");
+    cdb.close();
+    check("Manage billing needs sign-in (401)", (await person("10.0.4.9").call("/api/billing-portal", { method: "POST" })).status === 401);
+    check("Manage billing says when payments aren't set up (503)", (await w.call("/api/billing-portal", { method: "POST" })).status === 503);
     await send("subscription.active", sub({ product_id: "pdt_test_starter" }), { id: act.id, ts: t0 });
     check("the same message twice is ignored", (await plan()) === "pro");
     await send("subscription.cancelled", sub(), { ts: new Date(t0.getTime() - 30000) });
@@ -454,11 +546,14 @@ const wLink = logLink("Email verification", wEmail);
     check("a wrong password is refused", (await w.call("/api/account/delete", { method: "POST", body: { password: "nope nope nope" } })).status === 401);
     const blocked = await w.call("/api/account/delete", { method: "POST", body: { password: GOOD } });
     check("a paid plan must be cancelled first (409)", blocked.status === 409);
+    await w.call("/api/leads", { method: "POST", body: { lead: { url: "https://example.com/w-saved", name: "Pat", post: "A saved post that must go with the account.", score: 7 } } });
+    const wdb = new DatabaseSync(DB_PATH);
+    check("the paid account saved a lead", wdb.prepare("SELECT COUNT(*) AS c FROM saved_leads WHERE user_id = ?").get(wid).c === 1);
+    wdb.close();
 
     await send("subscription.cancelled", sub(), { ts: new Date(t0.getTime() + 40000) });
     check("a newer cancel puts the user back on Free", (await plan()) === "free");
     check("deleting needs the right password", (await w.call("/api/account/delete", { method: "POST", body: { password: "nope nope nope" } })).status === 401);
-    await w.call("/api/leads", { method: "POST", body: { lead: { url: "https://example.com/w-saved", name: "Pat", post: "A saved post that must go with the account.", score: 7 } } });
     const del = await w.call("/api/account/delete", { method: "POST", body: { password: GOOD } });
     check("a free account can be deleted", del.status === 200);
     check("they are signed out", (await w.call("/api/me")).json?.user === null);
@@ -494,11 +589,20 @@ const wLink = logLink("Email verification", wEmail);
     check("the front page has the trust section", home.text.includes("You press send") && home.text.includes("It never sends for you"));
     check("the front page has the use-case section", home.text.includes("Your first ten clients"));
     check("the FAQ explains the difference from a keyword alert", home.text.includes("keyword alert"));
+    check("the front page has no visitor sample form", !home.text.includes("Show me a sample lead"));
+    check("the front page invites people to create an account to try it", home.text.includes("Try it free") && home.text.includes("/signup"));
+    const dash = await fetch(BASE + "/dashboard", { redirect: "manual" });
+    check("the dashboard sends visitors to sign-in", dash.status >= 300 && dash.status < 400 && /\/login/.test(dash.headers.get("location") || ""));
   }
 
   console.log("\nfill from my website (only public websites are read)");
   {
-    const site = (url, ip = "10.0.2.1") => person(ip).call("/api/profile", { method: "POST", body: { url } });
+    const sp = person("10.0.2.1");
+    await sp.call("/api/auth/signup", { method: "POST", body: { email: "site@example.com", password: GOOD } });
+    await confirmAndSignIn(sp, "site@example.com", GOOD);
+    setPlan("site@example.com", "starter");
+    check("a visitor cannot fill from a website (401)", (await person("10.0.2.2").call("/api/profile", { method: "POST", body: { url: "example.com" } })).status === 401);
+    const site = (url) => sp.call("/api/profile", { method: "POST", body: { url } });
     check("no address is refused (400)", (await site("")).status === 400);
     // none of these may be fetched: they are refused before any network call is made
     const blocked = [
@@ -507,10 +611,10 @@ const wLink = logLink("Email verification", wEmail);
       "http://app.localhost", "file:///etc/passwd", "ftp://example.com", "http://example.com:8080", "http://user:pass@example.com",
     ];
     for (const url of blocked) {
-      const r = await site(url, "10.0.2." + (blocked.indexOf(url) + 10));
+      const r = await site(url);
       check(`refuses ${url} (400)`, r.status === 400, String(r.status));
     }
-    check("a public address is accepted, then needs the AI key (503)", (await site("example.com", "10.0.2.80")).status === 503);
+    check("a public address is accepted, then needs the AI key (503)", (await site("example.com")).status === 503);
   }
 
   console.log("\nsign-up limit per address");
@@ -528,9 +632,13 @@ const wLink = logLink("Email verification", wEmail);
     child = await startServer();
     await run();
     await waitlistChecks();
+    await stopServer(child);
+    child = await startServer({ EMAIL_CONFIRMATION: "" });
+    await noConfirmationChecks();
   } catch (err) {
     failed.push("test run crashed");
-    console.log("\nFAIL  " + (err && err.message ? err.message : err));
+    console.log("\nFAIL  " + (err && err.message ? err.message : err) + (err?.cause ? " (" + err.cause.message + ")" : ""));
+    console.log("--- last server output ---\n" + serverLog.slice(-2500));
   } finally {
     // stop only the test server we started (and its helper processes), nothing else
     if (child && child.exitCode === null) {

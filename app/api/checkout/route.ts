@@ -21,6 +21,13 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Payments aren't set up yet. Please check back soon." }, { status: 503 });
   }
 
+  // Our own address, never one taken from the request (APP_URL; the request's own origin only in development).
+  const base = process.env.APP_URL || (process.env.NODE_ENV !== "production" ? new URL(req.url).origin : "");
+  if (!base) {
+    console.error("APP_URL is not set; cannot build the checkout return address.");
+    return NextResponse.json({ error: "Payments aren't set up yet. Please check back soon." }, { status: 503 });
+  }
+
   const host = process.env.DODO_PAYMENTS_ENVIRONMENT === "live_mode" ? "live" : "test";
   const res = await fetch(`https://${host}.dodopayments.com/checkouts`, {
     method: "POST",
@@ -29,7 +36,8 @@ export async function POST(req: Request) {
       product_cart: [{ product_id: productId, quantity: 1 }],
       customer: { email: user.email },
       metadata: { user_id: String(user.id) },
-      return_url: `${new URL(req.url).origin}/?checkout=done`,
+      return_url: `${base}/dashboard?checkout=done`,
+      cancel_url: `${base}/dashboard#pricing`, // shows a back button on Dodo's checkout page
     }),
     signal: AbortSignal.timeout(30_000),
   });

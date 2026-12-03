@@ -1,4 +1,5 @@
-// Makes a safe copy of the database: npm run backup
+// Makes a safe copy of the LOCAL database file: npm run backup
+// On Vercel the database is on Turso, which keeps its own point-in-time backups (turso db restore).
 // Run it every day (Windows Task Scheduler or cron) and copy the backups folder somewhere else too,
 // because a backup on the same disk doesn't help if the disk dies. Keeps the newest 14 copies.
 const fs = require("fs");

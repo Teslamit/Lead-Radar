@@ -1,6 +1,7 @@
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { db, type User } from "./db";
+import { confirmationRequired } from "./verification";
 
 const COOKIE = "lr_session";
 const SESSION_DAYS = 30;
@@ -22,7 +23,7 @@ export function verifyPassword(password: string, stored: string): boolean {
 export async function startSession(userId: number) {
   const token = randomBytes(32).toString("hex");
   const expires = Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000;
-  db.prepare("INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)").run(sha256(token), userId, expires);
+  await db.prepare("INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)").run(sha256(token), userId, expires);
   (await cookies()).set(COOKIE, token, {
     httpOnly: true,
     sameSite: "lax",
@@ -35,21 +36,22 @@ export async function startSession(userId: number) {
 export async function endSession() {
   const jar = await cookies();
   const token = jar.get(COOKIE)?.value;
-  if (token) db.prepare("DELETE FROM sessions WHERE token_hash = ?").run(sha256(token));
+  if (token) await db.prepare("DELETE FROM sessions WHERE token_hash = ?").run(sha256(token));
   jar.delete(COOKIE);
 }
 
 export async function getUser(): Promise<User | null> {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return null;
-  const row = db
+  const row = await db
     .prepare(
-      `SELECT u.id, u.email, u.plan, u.dodo_subscription_id, u.plan_event_at, u.email_verified
+      `SELECT u.id, u.email, u.plan, u.dodo_subscription_id, u.dodo_customer_id, u.plan_event_at, u.email_verified, u.reminder_emails
        FROM sessions s JOIN users u ON u.id = s.user_id
        WHERE s.token_hash = ? AND s.expires_at > ?`
     )
     .get(sha256(token), Date.now());
-  return (row as User | undefined) ?? null;
+  if (!row) return null;
+  return confirmationRequired() ? (row as User) : { ...(row as User), email_verified: 1 };
 }
 
 export function validCredentials(email: unknown, password: unknown): { email: string; password: string } | null {

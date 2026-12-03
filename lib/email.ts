@@ -37,3 +37,14 @@ export function sendVerificationEmail(to: string, link: string) {
     `[dev] Email verification link for ${to}: ${link}`
   );
 }
+
+// One email a day at most, listing the saved leads that are due a follow-up.
+export function sendReminderEmail(to: string, names: string[], link: string) {
+  const list = names.map((n) => `- ${n}`).join("\n");
+  return sendEmail(
+    to,
+    names.length === 1 ? `Time to follow up with ${names[0]}` : `${names.length} leads to follow up today`,
+    `You marked these leads as contacted and haven't marked a reply yet:\n\n${list}\n\nA follow-up draft is ready for each one in your dashboard:\n${link}\n\nYou can turn off these emails under Account settings in your dashboard.`,
+    `[dev] Follow-up reminder for ${to}: ${names.join(", ")}`
+  );
+}

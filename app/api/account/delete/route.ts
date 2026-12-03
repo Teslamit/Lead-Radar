@@ -10,28 +10,31 @@ export async function POST(req: Request) {
   if (!user) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
 
   const body = await req.json().catch(() => null);
-  const row = db.prepare("SELECT password_hash FROM users WHERE id = ?").get(user.id) as { password_hash: string };
+  const row = await db.prepare("SELECT password_hash FROM users WHERE id = ?").get(user.id) as { password_hash: string };
   if (!verifyPassword(String(body?.password ?? ""), row.password_hash)) {
     return NextResponse.json({ error: "That password isn't right." }, { status: 401 });
   }
   if (user.plan !== "free") {
     return NextResponse.json(
-      { error: "You have a paid plan. Please cancel your subscription first so you aren't charged again, then delete your account." },
+      { error: "You have a paid plan. Please cancel your subscription first (Manage billing, above) so you aren't charged again, then delete your account." },
       { status: 409 }
     );
   }
 
-  db.exec("BEGIN IMMEDIATE");
   try {
-    db.prepare("DELETE FROM search_jobs WHERE user_id = ?").run(user.id);
-    db.prepare("DELETE FROM sample_signups WHERE email = ?").run(user.email);
-    db.prepare("DELETE FROM waitlist WHERE email = ?").run(user.email);
-    db.prepare("DELETE FROM login_failures WHERE email = ?").run(user.email);
-    // sessions, usage, reset and confirm links go with the user (ON DELETE CASCADE)
-    db.prepare("DELETE FROM users WHERE id = ?").run(user.id);
-    db.exec("COMMIT");
+    await db.transaction(async (tx) => {
+      await tx.prepare("DELETE FROM search_jobs WHERE user_id = ?").run(user.id);
+      await tx.prepare("DELETE FROM sample_signups WHERE email = ?").run(user.email);
+      await tx.prepare("DELETE FROM waitlist WHERE email = ?").run(user.email);
+      await tx.prepare("DELETE FROM login_failures WHERE email = ?").run(user.email);
+      // Deleted one by one, not left to ON DELETE CASCADE: a hosted database connection
+      // may not have foreign keys switched on.
+      for (const table of ["sessions", "usage", "password_resets", "email_verifications", "saved_leads"]) {
+        await tx.prepare(`DELETE FROM ${table} WHERE user_id = ?`).run(user.id);
+      }
+      await tx.prepare("DELETE FROM users WHERE id = ?").run(user.id);
+    });
   } catch (err) {
-    db.exec("ROLLBACK");
     console.error(err);
     return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 });
   }

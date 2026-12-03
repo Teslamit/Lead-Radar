@@ -1,20 +1,29 @@
 import fs from "node:fs";
 import path from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import { createClient, type Client, type InValue, type ResultSet, type Transaction } from "@libsql/client";
 
-// One local SQLite file (data/lead-radar.db, git-ignored; DB_PATH overrides it, which the
-// tests use). It needs a server with a persistent disk; serverless hosts would need a
-// hosted database instead. Back it up: `npm run backup`.
-const g = globalThis as unknown as { __leadRadarDb?: DatabaseSync };
+// The database is libSQL (SQLite). In production (Vercel) it is a hosted Turso database:
+// set TURSO_DATABASE_URL and TURSO_AUTH_TOKEN. Locally, with no TURSO_DATABASE_URL, it is the
+// file data/lead-radar.db (git-ignored; DB_PATH overrides it, which the tests use).
+// Every call is async: `await db.prepare(sql).get(...args)`.
+const g = globalThis as unknown as { __leadRadarDb?: Client; __leadRadarReady?: Promise<void>; __leadRadarVersion?: number };
 
-function open() {
-  const file = process.env.DB_PATH || path.join(process.cwd(), "data", "lead-radar.db");
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const db = new DatabaseSync(file);
-  db.exec(`
-    PRAGMA journal_mode = WAL;
-    PRAGMA foreign_keys = ON;
-    CREATE TABLE IF NOT EXISTS users (
+function client(): Client {
+  if (g.__leadRadarDb) return g.__leadRadarDb;
+  const remote = process.env.TURSO_DATABASE_URL;
+  if (!remote && process.env.VERCEL) throw new Error("TURSO_DATABASE_URL is not set. Vercel has no lasting disk, so it needs Turso.");
+  let url = remote;
+  if (!url) {
+    const file = process.env.DB_PATH || path.join(process.cwd(), "data", "lead-radar.db");
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    url = "file:" + file;
+  }
+  g.__leadRadarDb = createClient({ url, authToken: process.env.TURSO_AUTH_TOKEN });
+  return g.__leadRadarDb;
+}
+
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS users (
       id INTEGER PRIMARY KEY,
       email TEXT UNIQUE NOT NULL,
       password_hash TEXT NOT NULL,
@@ -23,101 +32,70 @@ function open() {
       plan_event_at TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
-    CREATE TABLE IF NOT EXISTS sessions (
+CREATE TABLE IF NOT EXISTS sessions (
       token_hash TEXT PRIMARY KEY,
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       expires_at INTEGER NOT NULL
     );
-    CREATE TABLE IF NOT EXISTS usage (
+CREATE TABLE IF NOT EXISTS usage (
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       period TEXT NOT NULL,
       count INTEGER NOT NULL DEFAULT 0,
       PRIMARY KEY (user_id, period)
     );
-    CREATE TABLE IF NOT EXISTS webhook_events (
+CREATE TABLE IF NOT EXISTS webhook_events (
       id TEXT PRIMARY KEY,
       type TEXT NOT NULL,
       received_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
-  `);
-  return db;
-}
-
-export const db = (g.__leadRadarDb ??= open());
-
-// Sign-up limits and email checks, added after the first release.
-db.exec(`
-  CREATE TABLE IF NOT EXISTS signup_attempts (
+CREATE TABLE IF NOT EXISTS signup_attempts (
     id INTEGER PRIMARY KEY,
     ip TEXT NOT NULL,
     at INTEGER NOT NULL
   );
-  CREATE INDEX IF NOT EXISTS signup_attempts_at ON signup_attempts (at);
-  CREATE TABLE IF NOT EXISTS waitlist (
+CREATE INDEX IF NOT EXISTS signup_attempts_at ON signup_attempts (at);
+CREATE TABLE IF NOT EXISTS waitlist (
     email TEXT PRIMARY KEY,
     created_at INTEGER NOT NULL
   );
-  CREATE TABLE IF NOT EXISTS email_verifications (
+CREATE TABLE IF NOT EXISTS email_verifications (
     token_hash TEXT PRIMARY KEY,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     created_at INTEGER NOT NULL,
     expires_at INTEGER NOT NULL
   );
-`);
-try {
-  db.exec("ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0");
-  // Accounts that existed before this check count as verified.
-  db.exec("UPDATE users SET email_verified = 1");
-} catch {
-  // column already there
-}
-
-// Older databases made before a column existed: add it.
-try {
-  db.exec("ALTER TABLE search_jobs ADD COLUMN refund TEXT");
-} catch {
-  // already there
-}
-try {
-  db.exec("ALTER TABLE saved_leads ADD COLUMN profile_url TEXT NOT NULL DEFAULT ''");
-} catch {
-  // already there
-}
-
-// Added after the first release; runs on every load so existing databases get it too.
-db.exec(`
-  CREATE TABLE IF NOT EXISTS password_resets (
+CREATE TABLE IF NOT EXISTS password_resets (
     token_hash TEXT PRIMARY KEY,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     created_at INTEGER NOT NULL,
     expires_at INTEGER NOT NULL
   );
-  CREATE TABLE IF NOT EXISTS login_failures (
+CREATE TABLE IF NOT EXISTS login_failures (
     id INTEGER PRIMARY KEY,
     email TEXT NOT NULL,
     ip TEXT NOT NULL,
     at INTEGER NOT NULL
   );
-  CREATE INDEX IF NOT EXISTS login_failures_at ON login_failures (at);
-  CREATE TABLE IF NOT EXISTS sample_signups (
+CREATE INDEX IF NOT EXISTS login_failures_at ON login_failures (at);
+CREATE TABLE IF NOT EXISTS sample_signups (
     email TEXT PRIMARY KEY,
     tries INTEGER NOT NULL DEFAULT 0,
     first_at INTEGER NOT NULL,
     last_at INTEGER NOT NULL
   );
-  CREATE TABLE IF NOT EXISTS sample_attempts (
+CREATE TABLE IF NOT EXISTS sample_attempts (
     id INTEGER PRIMARY KEY,
     ip TEXT NOT NULL,
     at INTEGER NOT NULL
   );
-  CREATE INDEX IF NOT EXISTS sample_attempts_at ON sample_attempts (at);
-  CREATE TABLE IF NOT EXISTS site_reads (
+CREATE INDEX IF NOT EXISTS sample_attempts_at ON sample_attempts (at);
+CREATE TABLE IF NOT EXISTS site_reads (
     id INTEGER PRIMARY KEY,
     ip TEXT NOT NULL,
     at INTEGER NOT NULL
   );
-  CREATE INDEX IF NOT EXISTS site_reads_at ON site_reads (at);
-  CREATE TABLE IF NOT EXISTS saved_leads (
+CREATE INDEX IF NOT EXISTS site_reads_at ON site_reads (at);
+CREATE TABLE IF NOT EXISTS saved_leads (
     id INTEGER PRIMARY KEY,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     url TEXT NOT NULL,
@@ -135,8 +113,8 @@ db.exec(`
     updated_at INTEGER NOT NULL,
     UNIQUE (user_id, url)
   );
-  CREATE INDEX IF NOT EXISTS saved_leads_user ON saved_leads (user_id, saved_at);
-  CREATE TABLE IF NOT EXISTS search_jobs (
+CREATE INDEX IF NOT EXISTS saved_leads_user ON saved_leads (user_id, saved_at);
+CREATE TABLE IF NOT EXISTS search_jobs (
     id TEXT PRIMARY KEY,
     user_id INTEGER,
     kind TEXT NOT NULL,
@@ -148,6 +126,124 @@ db.exec(`
     created_at INTEGER NOT NULL,
     finished_at INTEGER
   );
-`);
+`;
 
-export type User = { id: number; email: string; plan: string; dodo_subscription_id: string | null; plan_event_at: string; email_verified: number };
+// Columns added after the first release. Each fails harmlessly once it exists.
+const ADDED_COLUMNS = [
+  "ALTER TABLE search_jobs ADD COLUMN refund TEXT",
+  "ALTER TABLE saved_leads ADD COLUMN profile_url TEXT NOT NULL DEFAULT ''",
+  // follow-up reminders: when it is due, and when we last emailed about it
+  "ALTER TABLE saved_leads ADD COLUMN follow_up_at INTEGER",
+  "ALTER TABLE saved_leads ADD COLUMN reminded_at INTEGER",
+  "ALTER TABLE users ADD COLUMN reminder_emails INTEGER NOT NULL DEFAULT 1",
+  // Dodo's customer id, for the "Manage billing" link (from the payment webhook)
+  "ALTER TABLE users ADD COLUMN dodo_customer_id TEXT",
+];
+
+// Raise this when SCHEMA or ADDED_COLUMNS change, so every database runs the setup again once.
+const SCHEMA_VERSION = 3;
+
+async function migrate() {
+  const c = client();
+  if (!process.env.TURSO_DATABASE_URL) await c.execute("PRAGMA journal_mode = WAL");
+  // Fast path for a new server instance (every cold start on Vercel): one query instead of the full setup.
+  try {
+    const rs = await c.execute("SELECT version FROM schema_version");
+    if (Number(rs.rows[0]?.[0]) === SCHEMA_VERSION) return;
+  } catch {
+    // no table yet: first run
+  }
+  await c.executeMultiple(SCHEMA);
+  try {
+    await c.execute("ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0");
+    // Accounts that existed before this check count as verified.
+    await c.execute("UPDATE users SET email_verified = 1");
+  } catch {
+    // column already there
+  }
+  for (const sql of ADDED_COLUMNS) {
+    try {
+      await c.execute(sql);
+    } catch {
+      // already there
+    }
+  }
+  await c.executeMultiple(
+    `CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL); DELETE FROM schema_version; INSERT INTO schema_version VALUES (${SCHEMA_VERSION});`
+  );
+}
+
+// Creates the tables once per server process (and again if the code's SCHEMA_VERSION changed while
+// it was running, as in development). A failed attempt is retried on the next call.
+function ready(): Promise<void> {
+  if (g.__leadRadarVersion !== SCHEMA_VERSION) {
+    g.__leadRadarVersion = SCHEMA_VERSION;
+    g.__leadRadarReady = undefined;
+  }
+  g.__leadRadarReady ??= migrate().catch((err) => {
+    g.__leadRadarReady = undefined;
+    throw err;
+  });
+  return g.__leadRadarReady;
+}
+
+type Runner = { execute(stmt: { sql: string; args: InValue[] }): Promise<ResultSet> };
+
+const toObject = (rs: ResultSet, i: number) => Object.fromEntries(rs.columns.map((c, j) => [c, rs.rows[i][j]]));
+
+function statements(runner: () => Promise<Runner>) {
+  return {
+    prepare(sql: string) {
+      const exec = async (args: InValue[]) => (await runner()).execute({ sql, args });
+      return {
+        async get(...args: InValue[]): Promise<unknown> {
+          const rs = await exec(args);
+          return rs.rows.length ? toObject(rs, 0) : undefined;
+        },
+        async all(...args: InValue[]): Promise<unknown[]> {
+          const rs = await exec(args);
+          return rs.rows.map((_, i) => toObject(rs, i));
+        },
+        async run(...args: InValue[]) {
+          const rs = await exec(args);
+          return { changes: rs.rowsAffected, lastInsertRowid: Number(rs.lastInsertRowid ?? 0) };
+        },
+      };
+    },
+  };
+}
+
+export type Db = ReturnType<typeof statements>;
+
+export const db = {
+  ...statements(async () => {
+    await ready();
+    return client();
+  }),
+  // Runs fn in one write transaction: everything commits together or nothing does.
+  async transaction<T>(fn: (tx: Db) => Promise<T>): Promise<T> {
+    await ready();
+    const tx: Transaction = await client().transaction("write");
+    try {
+      const result = await fn(statements(async () => tx));
+      await tx.commit();
+      return result;
+    } catch (err) {
+      await tx.rollback().catch(() => {});
+      throw err;
+    } finally {
+      tx.close();
+    }
+  },
+};
+
+export type User = {
+  id: number;
+  email: string;
+  plan: string;
+  dodo_subscription_id: string | null;
+  dodo_customer_id: string | null;
+  plan_event_at: string;
+  email_verified: number;
+  reminder_emails: number;
+};

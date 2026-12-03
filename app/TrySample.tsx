@@ -3,8 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { pollJob, rememberJob, savedJob, type JobStage } from "./pollJob";
 import KeywordHint from "./KeywordHint";
-import SiteFill from "./SiteFill";
+import LeadCard from "./LeadCard";
 import SearchProgress from "./SearchProgress";
+import { ScoreBadge } from "./ui";
 import type { LeadWithDraft } from "@/lib/types";
 
 // The form starts filled with an example, so one click shows what a result looks like.
@@ -45,12 +46,12 @@ const ILLUSTRATIONS = [
   },
 ];
 
+
 type Result = { lead: LeadWithDraft | null; total: number; sample: boolean; triesLeft: number };
 
-export default function TrySample() {
-  const [closed, setClosed] = useState(false); // sign-ups are closed (waitlist mode)
-  // undefined = still loading. Everyone sees the example slider; only visitors get the sample form (signed-in people have the full search form).
-  const [signedIn, setSignedIn] = useState<boolean | undefined>(undefined);
+// The Free plan's dashboard tool: example leads, then up to the plan's monthly samples (1 lead each).
+// Only shown to signed-in accounts with a confirmed email (the sample API refuses visitors).
+export default function TrySample({ samplesLeft, samplesPerMonth }: { samplesLeft: number; samplesPerMonth: number }) {
   const [formKey, setFormKey] = useState(0);
   // false: the form starts filled with the example; true: it starts empty, for their own product
   const [own, setOwn] = useState(false);
@@ -58,10 +59,9 @@ export default function TrySample() {
   const [loading, setLoading] = useState(false);
   const [stage, setStage] = useState<JobStage>("collecting");
   const [error, setError] = useState("");
-  const [limitReached, setLimitReached] = useState(false);
+  const [left, setLeft] = useState(samplesLeft);
   const [result, setResult] = useState<Result | null>(null);
   const [draft, setDraft] = useState("");
-  const [copied, setCopied] = useState(false);
   // the example slider: the cards sit side by side and the arrows scroll one card across
   const slidesRef = useRef<HTMLDivElement>(null);
   const [slide, setSlide] = useState(0);
@@ -90,16 +90,6 @@ export default function TrySample() {
     setTimeout(() => (gliding.current = false), 800);
   }
 
-  useEffect(() => {
-    fetch("/api/me")
-      .then((r) => r.json())
-      .then((d) => {
-        setClosed(!!d.signupsClosed);
-        setSignedIn(!!d.user);
-      })
-      .catch(() => setSignedIn(false));
-  }, []);
-
   // Waits for a running sample job and shows its lead. Also used to resume after a refresh.
   async function waitFor(jobId: string) {
     setLoading(true);
@@ -110,6 +100,7 @@ export default function TrySample() {
     try {
       const data = await pollJob<Result>(jobId, setStage);
       setResult(data);
+      setLeft(data.triesLeft);
       setDraft(data.lead?.draft ?? "");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong.");
@@ -119,22 +110,15 @@ export default function TrySample() {
     }
   }
 
-  function refreshSignedIn() {
-    fetch("/api/me")
-      .then((r) => r.json())
-      .then((d) => setSignedIn(!!d.user))
-      .catch(() => {});
-  }
-
-  // The search form (SearchForm) announces sign-in and sign-out, so this section can hide and return without a reload.
+  // A sample that was running when the page was refreshed picks up where it was.
   useEffect(() => {
-    window.addEventListener("lr-auth", refreshSignedIn);
-    return () => window.removeEventListener("lr-auth", refreshSignedIn);
+    const saved = savedJob("lr_sample_job");
+    if (saved) waitFor(saved);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const form = new FormData(e.currentTarget);
     setLoading(true);
     setError("");
     setResult(null);
@@ -142,11 +126,12 @@ export default function TrySample() {
       const res = await fetch("/api/sample", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(Object.fromEntries(form)),
+        body: JSON.stringify(Object.fromEntries(new FormData(e.currentTarget))),
       });
       const data = await res.json();
-      if (data.limitReached) setLimitReached(true);
+      if (data.limitReached) setLeft(0);
       if (!res.ok) throw new Error(data.error ?? "Something went wrong.");
+      setLeft((n) => Math.max(0, n - 1));
       await waitFor(data.jobId);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong.");
@@ -154,33 +139,12 @@ export default function TrySample() {
     }
   }
 
-  // A sample that was running when the page was refreshed picks up where it was.
-  useEffect(() => {
-    if (signedIn === undefined || signedIn) return;
-    const saved = savedJob("lr_sample_job");
-    if (saved) waitFor(saved);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [signedIn === undefined]);
-
-  async function copy() {
-    await navigator.clipboard.writeText(draft);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
-  }
-
-  if (signedIn === undefined) return null;
-
   const lead = result?.lead;
-  const outOfSamples = limitReached;
 
   return (
     <section id="try">
-      <h2 className="section-title">{signedIn ? "What a strong lead looks like" : "Try a free sample"}</h2>
-      <p className="note">
-        {signedIn
-          ? "Three examples of strong matches, each with the note drafted for it. Run your own search below."
-          : "See one real, scored lead and its draft note. The form below is an example: change it to your own product, then enter your email. You can run up to 2 samples."}
-      </p>
+      <h2 className="section-title">What a strong lead looks like</h2>
+      <p className="note">Three examples of strong matches, each with the note drafted for it. Then try a free sample with your own product.</p>
 
       <div className="illus">
         <p className="illus-label">
@@ -209,7 +173,7 @@ export default function TrySample() {
                         <p className="headline">{ex.headline}</p>
                         <p className="reason">{ex.reason}</p>
                       </div>
-                      <span className="score">{ex.score}/10</span>
+                      <ScoreBadge score={ex.score} />
                     </div>
                     <p className="snippet">“{ex.post}”</p>
                     <p className="draft-preview">{ex.draft}</p>
@@ -239,45 +203,52 @@ export default function TrySample() {
               />
             ))}
           </div>
-          {!signedIn && (
-            <div className="try-own">
-              <button type="button" onClick={tryOwn}>
-                Try with your own keywords
-              </button>
-            </div>
-          )}
+          <div className="try-own">
+            <button type="button" onClick={tryOwn}>
+              Try with your own keywords
+            </button>
+          </div>
         </div>
       </div>
 
-      {!signedIn && (
-        <>
+      <div className="panel sample-panel">
+        <div className="usage">
+          <span className="plan-badge">Free samples</span>
+          <div className="usage-meter" title={`${left} of ${samplesPerMonth} samples left this month`}>
+            <span style={{ width: `${samplesPerMonth ? (100 * left) / samplesPerMonth : 0}%` }} />
+          </div>
+          <span className="note">
+            <b>{left}</b> of {samplesPerMonth} left this month · 1 lead each
+          </span>
+        </div>
         <form key={formKey} ref={formRef} onSubmit={submit}>
-          <SiteFill />
           <label>
-            What my product does
+            <span className="field-num">1</span> What my product does
             <textarea name="product" required defaultValue={own ? "" : EXAMPLE.product} placeholder={own ? "e.g. " + EXAMPLE.product : undefined} />
           </label>
           <label>
-            Who it's for
+            <span className="field-num">2</span> Who it's for
             <textarea name="audience" required defaultValue={own ? "" : EXAMPLE.audience} placeholder={own ? "e.g. " + EXAMPLE.audience : undefined} />
           </label>
           <label>
-            3 keywords (separated by commas)
+            <span className="field-num">3</span> 3 keywords <span className="note">(separated by commas)</span>
             <input name="keywords" required defaultValue={own ? "" : EXAMPLE.keywords} placeholder={own ? "e.g. " + EXAMPLE.keywords : undefined} />
           </label>
           <KeywordHint />
-          <label>
-            Your email
-            <input name="email" type="email" required autoComplete="email" placeholder="you@example.com" />
-          </label>
-          <p className="note">
-            We keep your email to limit samples and to tell you about Lead Radar. See our <a href="/privacy">Privacy</a> page.
-          </p>
           <div className="btn-row">
-            <button type="submit" disabled={loading || outOfSamples}>
-              {loading ? "Finding your sample..." : "Show me a sample lead"}
+            <button type="submit" disabled={loading || left === 0}>
+              {loading ? (
+                <>
+                  <span className="spinner" aria-hidden="true" /> Finding your sample…
+                </>
+              ) : (
+                "Show me a sample lead"
+              )}
             </button>
-            <button type="button" className="secondary" onClick={() => {
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => {
                 setOwn(false);
                 setFormKey((k) => k + 1);
               }}
@@ -288,7 +259,7 @@ export default function TrySample() {
           </div>
         </form>
 
-        {loading && <SearchProgress stage={stage} />}
+        {loading && <SearchProgress stage={stage} cards={1} />}
         {error && <p className="error">{error}</p>}
 
         {result && !loading && (
@@ -299,88 +270,25 @@ export default function TrySample() {
                 Heads up: this is the best match we found, and it's a weak one ({lead.score}/10). LinkedIn search mostly returns advice and ads, so strong matches are rare. A full search checks up to 50 posts and shows your 10 best.
               </p>
             )}
-            {lead ? (
-              <article className="card">
-                <div className="card-top">
-                  <div>
-                    <h2>{lead.name}</h2>
-                    <p className="headline">{lead.headline || (lead.postedAt ? `Posted ${lead.postedAt}` : "")}</p>
-                    {lead.reason && <p className="reason">{lead.reason}</p>}
-                  </div>
-                  <span className="score" title="Fit score">
-                    {lead.score}/10
-                  </span>
-                </div>
-                <p className="snippet clamped">“{lead.post}”</p>
-                <textarea
-                  className="draft"
-                  value={draft}
-                  onChange={(e) => setDraft(e.target.value)}
-                  aria-label={`Draft note for ${lead.name}`}
-                />
-                <div className="actions">
-                  <button type="button" onClick={copy}>
-                    {copied ? "Copied!" : "Copy"}
-                  </button>
-                  <a className="button secondary" href={lead.url} target="_blank" rel="noopener noreferrer">
-                    Open post
-                  </a>
-                  {lead.profileUrl && (
-                    <a className="button secondary" href={lead.profileUrl} target="_blank" rel="noopener noreferrer">
-                      View profile
-                    </a>
-                  )}
-                </div>
-              </article>
-            ) : (
-              <p>No matching posts this time. Try different keywords.</p>
-            )}
-
-            <div className="upsell">
-              <p>
-                <b>This is just a sample.</b>
-                {lead && result.total > 1
-                  ? ` It's 1 lead out of the ${result.total} posts we scored for you.`
-                  : " It shows one lead only."}{" "}
-                {closed
-                  ? "Join the waitlist to be first to run full searches, each with your top 10 leads."
-                  : "Create a free account for 5 full searches, each with your top 10 leads, or choose a plan for more."}
-              </p>
-              <div className="hero-cta">
-                <a className="button" href="#app">
-                  {closed ? "Join the waitlist" : "Create free account"}
-                </a>
-                <a className="button secondary" href="#pricing">
-                  See pricing
-                </a>
-              </div>
-              <p className="note">
-                {result.triesLeft > 0
-                  ? `You have ${result.triesLeft} free ${result.triesLeft === 1 ? "sample" : "samples"} left.`
-                  : "That was your last free sample."}
-              </p>
-            </div>
+            {lead ? <LeadCard lead={lead} draft={draft} onDraft={setDraft} /> : <p>No matching posts this time. Try different keywords.</p>}
           </div>
         )}
 
-        {outOfSamples && !result && (
+        {(result || left === 0) && !loading && (
           <div className="upsell">
             <p>
-              <b>You've used your free samples.</b>{" "}
-              {closed ? "Join the waitlist to be first to run full searches." : "Create a free account for 5 full searches with your top 10 leads each."}
+              <b>{left === 0 ? "You've used this month's free samples." : "This is just a sample."}</b>{" "}
+              {lead && result && result.total > 1 ? `It's 1 lead out of the ${result.total} posts we scored for you. ` : ""}
+              Upgrade for full searches with your top 10 leads, saved leads, follow-up reminders and CSV download.
             </p>
             <div className="hero-cta">
-              <a className="button" href="#app">
-                {closed ? "Join the waitlist" : "Create free account"}
-              </a>
-              <a className="button secondary" href="#pricing">
-                See pricing
+              <a className="button" href="#pricing">
+                See plans
               </a>
             </div>
           </div>
         )}
-        </>
-      )}
+      </div>
     </section>
   );
 }

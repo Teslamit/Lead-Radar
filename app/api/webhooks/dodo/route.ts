@@ -35,38 +35,36 @@ export async function POST(req: Request) {
 
   // The idempotency claim and the plan change commit together, so a failure
   // rolls both back and Dodo's retry can try again.
-  db.exec("BEGIN IMMEDIATE");
   try {
-    const claim = db.prepare("INSERT OR IGNORE INTO webhook_events (id, type) VALUES (?, ?)").run(webhookId, type);
-    if (claim.changes === 1) {
-      const user = (Number.isInteger(userId)
-        ? db.prepare("SELECT * FROM users WHERE id = ?").get(userId)
-        : email
-          ? db.prepare("SELECT * FROM users WHERE email = ?").get(email)
-          : undefined) as User | undefined;
+    await db.transaction(async (tx) => {
+      const claim = await tx.prepare("INSERT OR IGNORE INTO webhook_events (id, type) VALUES (?, ?)").run(webhookId, type);
+      if (claim.changes === 1) {
+        const user = (Number.isInteger(userId)
+          ? await tx.prepare("SELECT * FROM users WHERE id = ?").get(userId)
+          : email
+            ? await tx.prepare("SELECT * FROM users WHERE email = ?").get(email)
+            : undefined) as User | undefined;
 
-      // Events can arrive out of order: ignore anything older than the last applied one.
-      if (user && sentAt > user.plan_event_at) {
-        if (GRANT.includes(type)) {
-          const plan = planByProductId(String(data.product_id ?? ""));
-          if (plan) {
-            db.prepare("UPDATE users SET plan = ?, dodo_subscription_id = ?, plan_event_at = ? WHERE id = ?").run(
-              plan.id,
-              String(data.subscription_id ?? ""),
-              sentAt,
-              user.id
-            );
-          } else {
-            console.error("Dodo webhook: unknown product", data.product_id);
+        // Events can arrive out of order: ignore anything older than the last applied one.
+        if (user && sentAt > user.plan_event_at) {
+          if (GRANT.includes(type)) {
+            const plan = planByProductId(String(data.product_id ?? ""));
+            if (plan) {
+              // The customer id is kept for the "Manage billing" link (Dodo's customer portal).
+              const customerId = String(data.customer?.customer_id ?? "") || null;
+              await tx
+                .prepare("UPDATE users SET plan = ?, dodo_subscription_id = ?, dodo_customer_id = COALESCE(?, dodo_customer_id), plan_event_at = ? WHERE id = ?")
+                .run(plan.id, String(data.subscription_id ?? ""), customerId, sentAt, user.id);
+            } else {
+              console.error("Dodo webhook: unknown product", data.product_id);
+            }
+          } else if (!user.dodo_subscription_id || user.dodo_subscription_id === data.subscription_id) {
+            await tx.prepare("UPDATE users SET plan = 'free', plan_event_at = ? WHERE id = ?").run(sentAt, user.id);
           }
-        } else if (!user.dodo_subscription_id || user.dodo_subscription_id === data.subscription_id) {
-          db.prepare("UPDATE users SET plan = 'free', plan_event_at = ? WHERE id = ?").run(sentAt, user.id);
         }
       }
-    }
-    db.exec("COMMIT");
+    });
   } catch (err) {
-    db.exec("ROLLBACK");
     console.error("Dodo webhook failed", err);
     return NextResponse.json({ error: "Processing failed" }, { status: 500 });
   }

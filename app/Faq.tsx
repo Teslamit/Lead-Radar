@@ -1,5 +1,3 @@
-import { FREE_SEARCHES } from "@/lib/plans";
-
 const faqs = [
   {
     q: "What does Lead Radar do?",
@@ -35,7 +33,7 @@ const faqs = [
   },
   {
     q: "Why are some of my scores low?",
-    a: "Many LinkedIn posts that mention your keywords are adverts or advice, not people with a problem. More specific keywords help. For example, try \"chasing late invoices\" instead of just \"invoices\".",
+    a: "Many LinkedIn posts that mention your keywords are adverts or advice, not people with a problem. Short keywords of 1 to 3 words that people in your market really write (like \"late payments\" or \"invoicing\") find the most posts; long phrases find fewer.",
   },
   {
     q: "Are the draft notes written by AI?",
@@ -46,12 +44,12 @@ const faqs = [
     a: "Usually 1 to 3 minutes. The posts are fetched first, then each one is scored, and the page shows which step it is on. You can keep the tab open, and a refresh picks the search up again.",
   },
   {
-    q: "Can I try it without an account?",
-    a: "Yes. The free sample on this page needs only your email. You can run up to 2 samples, and each one shows 1 lead. For the top 10 leads from each search, create a free account. Signed-in users get samples too, counted each month: 2 on Free, 5 on Starter and 10 on Pro.",
+    q: "Can I try it for free?",
+    a: "Yes. Create a free account. You'll see example leads with their draft notes and can run 2 free samples a month, each showing 1 real lead. Full searches with your top 10 leads come with Starter and Pro (which also get 5 and 10 samples a month).",
   },
   {
     q: "What do I get for free?",
-    a: `${FREE_SEARCHES} searches in total. After that you can choose a paid plan, shown in the Pricing section on this page.`,
+    a: "Example leads with their draft notes, and 2 free samples a month (1 lead each). Full searches, saved leads, follow-up reminders, CSV download and Fill from my website are part of the paid plans, shown in the Pricing section on this page.",
   },
   {
     q: "Will I get removed or blocked for reaching out?",
@@ -63,19 +61,23 @@ const faqs = [
   },
   {
     q: "Can I save my results?",
-    a: "Yes, two ways. Press Save on a lead to keep it in your Saved leads list, or use Download CSV to save the current results as a spreadsheet with the full post text, your score reasons and the draft notes.",
+    a: "On a paid plan, yes, two ways. Press Save on a lead to keep it in your Saved leads list, or use Download CSV to save the current results as a spreadsheet with the full post text, your score reasons and the draft notes.",
   },
   {
     q: "How do saved leads work?",
-    a: "Sign in and press Save on any lead in your results. It appears in the Saved leads section, where you can set a status (new, contacted, replied, won or not a fit), file it in a list and add a private note. A small dashboard counts your leads by status. You set the statuses yourself: Lead Radar never contacts anyone. You can keep up to 200 saved leads, and remove one, remove all, or delete your account at any time.",
+    a: "On a paid plan, press Save on any lead in your results. It appears in the Saved leads section, where you can set a status (new, contacted, replied, won or not a fit), file it in a list and add a private note. A small dashboard counts your leads by status. You set the statuses yourself: Lead Radar never contacts anyone. You can keep up to 200 saved leads, and remove one, remove all, or delete your account at any time.",
+  },
+  {
+    q: "How do follow-up reminders work?",
+    a: "On a paid plan, when you mark a saved lead as contacted, Lead Radar sets a reminder for 3 days later (you can pick 1, 3, 7 or 14 days, or none). When it's due, the lead appears under Follow up today in your dashboard with a short follow-up draft that quotes their post, and you get one email that day listing who to follow up with. You can turn the emails off in Account settings. Marking a reply, a win or not a fit stops the reminder. Lead Radar never sends anything to the lead.",
   },
   {
     q: "What do you store about me?",
-    a: "Your email, your password in scrambled form (never the password itself), your plan and how many searches you've used. Your search words aren't saved, and finished results are deleted after 2 hours. Leads you press Save on are kept, with your list, status and notes, until you remove them or delete your account.",
+    a: "Your email, your password in scrambled form (never the password itself), your plan and how many searches you've used. Your search words aren't saved, and finished results are deleted after 2 hours. Leads you press Save on are kept, with your list, status, notes and follow-up dates, until you remove them or delete your account.",
   },
   {
     q: "How do I delete my account?",
-    a: "Email us from the address you signed up with. You'll find it on the Contact page.",
+    a: "Sign in, open Account settings at the bottom of your dashboard, and choose Delete account. You'll type your password to confirm. If you have a paid plan, cancel it first so you aren't charged again.",
   },
   {
     q: "I forgot my password. What do I do?",

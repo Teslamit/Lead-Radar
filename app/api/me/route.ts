@@ -3,18 +3,17 @@ import { getUser } from "@/lib/auth";
 import { pruneJobs } from "@/lib/jobs";
 import { signupsClosed } from "@/lib/launch";
 import { sampleUsageFor, usageFor } from "@/lib/usage";
-import { requireVerification } from "@/lib/verification";
 
 export async function GET() {
-  pruneJobs(); // this is called often, so old results never linger on a quiet site
-  const user = await getUser();
+  // Called often, so old results never linger on a quiet site (at most once a minute, see pruneJobs).
+  const [user] = await Promise.all([getUser(), pruneJobs()]);
   if (!user) return NextResponse.json({ user: null, signupsClosed: signupsClosed() });
-  const { plan, left } = usageFor(user);
+  const [{ plan, left }, samples] = await Promise.all([usageFor(user), sampleUsageFor(user)]);
   return NextResponse.json({
     user: { email: user.email, plan: plan.name, planId: plan.id },
     left,
-    sampleLeft: sampleUsageFor(user).left,
+    sampleLeft: samples.left,
     sampleLimit: plan.sampleTries,
-    needsVerification: requireVerification() && !user.email_verified,
+    needsVerification: !user.email_verified,
   });
 }

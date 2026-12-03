@@ -12,7 +12,7 @@ export async function GET(req: Request) {
   const model = new URL(req.url).searchParams.get("model") || undefined;
   const jobId = new URL(req.url).searchParams.get("job");
   if (jobId) {
-    const row = db.prepare("SELECT result FROM search_jobs WHERE id = ?").get(jobId) as { result: string | null } | undefined;
+    const row = await db.prepare("SELECT result FROM search_jobs WHERE id = ?").get(jobId) as { result: string | null } | undefined;
     const leads = row?.result ? (JSON.parse(row.result).leads as any[]) : [];
     if (!leads.length) return NextResponse.json({ error: "No finished job with leads for that id." }, { status: 404 });
     const rated = await analyzeLeads(leads, fixtureInput, model);

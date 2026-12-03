@@ -18,7 +18,8 @@ export default function Privacy() {
         <li>Your <b>plan</b> and <b>how many searches you've used</b>.</li>
         <li>A <b>sign-in cookie</b> that keeps you signed in for up to 30 days.</li>
         <li>After a <b>failed sign-in</b>, the email that was tried and the IP address, for 15 minutes. This slows down password guessing.</li>
-        <li>If you try the <b>free sample</b>: your email address, how many samples you've used, and your IP address for up to 24 hours (to stop one person running up the cost). We keep the email to limit samples and to tell you about Lead Radar.</li>
+        <li>When you run a <b>free sample</b>: how many samples you've used this month, and your IP address for up to 24 hours (to stop one person running up the cost).</li>
+        <li>For <b>follow-up reminders</b> (paid plans): the date a saved lead is due a follow-up, when we last emailed you about it, and whether you want reminder emails.</li>
         <li>If you use <b>Fill from my website</b>: your IP address for up to 24 hours (to limit how often it is used). The website address you type is not saved.</li>
         <li>The <b>leads you choose to save</b> (the Save button): the person's name, headline, public post text and link, link to their public LinkedIn profile, the score reason and draft note, plus your own list, status and private note. They stay until you remove them, delete them all, or delete your account. Nothing is saved unless you press Save.</li>
         <li>If you join the <b>waitlist</b>: your email address and the date. We keep it only to tell you when Lead Radar opens, until you ask us to remove it.</li>
@@ -33,7 +34,9 @@ export default function Privacy() {
         <li><b>Apify</b> receives your keywords so it can fetch public LinkedIn posts.</li>
         <li><b>Google (Gemini)</b> receives your product description, your audience and the text of the posts, so it can rate each post. If you use Fill from my website, it also receives the text of the public page you named, so it can draft the three boxes.</li>
         <li><b>Dodo Payments</b> handles payment. It receives your email and your card details. Lead Radar never sees your card.</li>
-        <li><b>Resend</b> sends the password reset email.</li>
+        <li><b>Resend</b> sends account emails (such as password resets) and follow-up reminder emails. A reminder email names the saved leads that are due, so those names pass through Resend.</li>
+        <li><b>Vercel</b> hosts the website and runs it, so your requests pass through its servers.</li>
+        <li><b>Turso</b> hosts our database: everything listed above that we keep is stored there.</li>
       </ul>
       <p>The leads you see come from public posts written by other people. Lead Radar shows them to you and keeps them only for the 2-hour result window above, unless you save them. If you wrote a post that someone saved and you want it removed, use the <a href="/contact">Contact</a> page and we will delete it.</p>
 

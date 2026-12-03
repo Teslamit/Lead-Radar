@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { sendResetEmail } from "@/lib/email";
 
@@ -13,18 +13,18 @@ export async function POST(req: Request) {
   const reply = NextResponse.json({ ok: true, message: "If that email has an account, we've sent a reset link." });
   if (!email || email.length > 254) return reply;
 
-  const user = db.prepare("SELECT id FROM users WHERE email = ?").get(email) as { id: number } | undefined;
+  const user = await db.prepare("SELECT id FROM users WHERE email = ?").get(email) as { id: number } | undefined;
   if (!user) return reply;
 
   // At most one link a minute per account.
-  const recent = db
+  const recent = await db
     .prepare("SELECT 1 FROM password_resets WHERE user_id = ? AND created_at > ?")
     .get(user.id, Date.now() - 60_000);
   if (recent) return reply;
 
   const token = randomBytes(32).toString("hex");
-  db.prepare("DELETE FROM password_resets WHERE user_id = ?").run(user.id);
-  db.prepare("INSERT INTO password_resets (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)").run(
+  await db.prepare("DELETE FROM password_resets WHERE user_id = ?").run(user.id);
+  await db.prepare("INSERT INTO password_resets (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)").run(
     sha256(token),
     user.id,
     Date.now(),
@@ -37,7 +37,7 @@ export async function POST(req: Request) {
     console.error("APP_URL is not set; cannot build a password reset link.");
     return reply;
   }
-  // Not awaited: the reply takes the same time whether or not the account exists.
-  sendResetEmail(email, `${base}/?reset=${token}`).catch((err) => console.error(err));
+  // Sent after the reply, so the reply takes the same time whether or not the account exists.
+  after(() => sendResetEmail(email, `${base}/login?reset=${token}`).catch((err) => console.error(err)));
   return reply;
 }

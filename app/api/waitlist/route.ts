@@ -15,12 +15,12 @@ export async function POST(req: Request) {
   }
 
   const ip = clientIp(req);
-  db.prepare("DELETE FROM signup_attempts WHERE at <= ?").run(Date.now() - DAY);
-  const recent = (db.prepare("SELECT COUNT(*) AS c FROM signup_attempts WHERE ip = ? AND at > ?").get(ip, Date.now() - DAY) as { c: number }).c;
+  await db.prepare("DELETE FROM signup_attempts WHERE at <= ?").run(Date.now() - DAY);
+  const recent = (await db.prepare("SELECT COUNT(*) AS c FROM signup_attempts WHERE ip = ? AND at > ?").get(ip, Date.now() - DAY) as { c: number }).c;
   if (ip !== "unknown" && recent >= PER_DAY) {
     return NextResponse.json({ error: "Too many requests from this place today. Please try again tomorrow." }, { status: 429 });
   }
-  db.prepare("INSERT INTO signup_attempts (ip, at) VALUES (?, ?)").run(ip, Date.now());
-  db.prepare("INSERT OR IGNORE INTO waitlist (email, created_at) VALUES (?, ?)").run(email, Date.now());
+  await db.prepare("INSERT INTO signup_attempts (ip, at) VALUES (?, ?)").run(ip, Date.now());
+  await db.prepare("INSERT OR IGNORE INTO waitlist (email, created_at) VALUES (?, ?)").run(email, Date.now());
   return NextResponse.json({ ok: true, message: "You're on the list. We'll email you when Lead Radar opens." });
 }
