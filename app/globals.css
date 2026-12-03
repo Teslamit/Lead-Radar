@@ -86,6 +86,15 @@ label + .btn-row { margin-top: 0; }
 .nav-signin:hover { color: var(--accent-text); }
 .nav-cta { padding: 8px 16px; font-size: 0.9rem; }
 .nav-email { color: var(--muted); font-size: 0.88rem; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Phone menu (NavMenu.tsx): shown under 720px, where the section links and Sign in are hidden */
+.nav-menu { display: none; position: relative; }
+.nav-menu summary { list-style: none; cursor: pointer; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--border-2); background: var(--surface-2); color: var(--text); }
+.nav-menu summary::-webkit-details-marker { display: none; }
+.nav-menu[open] summary { border-color: var(--accent); }
+.nav-menu-list { position: absolute; right: 0; top: calc(100% + 10px); min-width: 200px; display: flex; flex-direction: column; padding: 8px; background: var(--surface); border: 1px solid var(--border-2); border-radius: 14px; box-shadow: var(--shadow); }
+.nav-menu-list a { color: var(--text); text-decoration: none; padding: 12px 14px; border-radius: 10px; font-size: 0.95rem; }
+.nav-menu-list a:hover, .nav-menu-list a:focus-visible { background: var(--surface-2); }
+.nav-menu-list .nav-menu-signin { margin-top: 4px; border-top: 1px solid var(--border); border-radius: 0 0 10px 10px; font-weight: 600; }
 
 /* ---------- Sections ---------- */
 main > section, main > .reveal > section { padding: 72px 0 0; }
@@ -336,7 +345,9 @@ form > button + .note { margin-top: 12px; }
   .steps { grid-template-columns: 1fr; }
 }
 @media (max-width: 720px) {
-  .nav-links { display: none; }
+  .nav-links, .nav-signin { display: none; }
+  .nav-menu { display: block; }
+  .nav-actions { gap: 10px; }
   .nav-email { display: none; }
   main > section, main > .reveal > section { padding-top: 56px; }
   .panel { padding: 20px; }
@@ -345,8 +356,27 @@ form > button + .note { margin-top: 12px; }
   .blip-card { font-size: 0.7rem; }
 }
 @media (max-width: 420px) {
-  .nav-signin { display: none; }
   .blip-card { display: none; }
+  .nav-inner { padding: 10px 14px; gap: 8px; }
+  .logo { gap: 8px; font-size: 1rem; }
+  .nav-actions { gap: 8px; }
+  .nav-cta { padding: 8px 12px; font-size: 0.84rem; }
+}
+.logo, .nav-cta { white-space: nowrap; }
+/* Phones: less nested padding (page + panel + card used to take 60px a side) and full-width examples */
+@media (max-width: 560px) {
+  main { padding: 0 14px; }
+  .panel { padding: 16px; }
+  .card { padding: 16px; }
+  .card-top { flex-wrap: wrap; gap: 8px; }
+  .card-top .who { flex: 1 1 180px; }
+  .who > div { min-width: 0; }
+  .who h2 { overflow-wrap: anywhere; }
+  .slide { padding: 0 2px; }
+  .slider-arrow { display: none; }
+  .slider-dots { gap: 6px; }
+  .dot-btn { width: 12px; height: 12px; margin: 6px 2px; }
+  .dot-btn.active { width: 26px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }

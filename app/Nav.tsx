@@ -1,4 +1,5 @@
 import { signupsClosed } from "@/lib/launch";
+import NavMenu from "./NavMenu";
 import SignOutButton from "./SignOutButton";
 
 export function Logo() {
@@ -16,7 +17,8 @@ export function Logo() {
   );
 }
 
-// Top bar. Visitors see the page sections plus Sign in / Create account; on the dashboard
+// Top bar. Visitors see the page sections plus Sign in / Create account (on phones the sections and
+// Sign in move into a Menu button); on the dashboard
 // (email given) it shows who is signed in and a Sign out button instead.
 export default function Nav({ email }: { email?: string }) {
   return (
@@ -43,6 +45,7 @@ export default function Nav({ email }: { email?: string }) {
               <a className="button nav-cta" href="/signup">
                 {signupsClosed() ? "Get early access" : "Create account"}
               </a>
+              <NavMenu />
             </div>
           </>
         )}
